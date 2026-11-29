@@ -192,16 +192,95 @@ public final class PkgAdmin {
         return freed;
     }
 
-    /** 清一次孤儿对象（引用集 = 全部清单的 sha；正在跑的实例不会用到池里的临时件）。 */
+    /** 孤儿清单的年龄闸门：导入中断到下次启动扫描之间足够长即可，一小时很宽。 */
+    static final long STALE_AGE_MS = 3600_000L;
+
+    /**
+     * 清一次存档目录里的两类残留（第 443 轮），再按清单回收对象。
+     *
+     * <ol>
+     *   <li>**孤儿清单**：`import:` 键已经不在 config（导入中断、老版本删版本留下的），
+     *       盘上也没有包 —— 不清掉的话存储页会按它多算版本、名字被永久占住、
+     *       它引用的对象永远不回收；</li>
+     *   <li>**迁移遗留**：开关已经开着、清单齐全，但盘上还留着原包（rc2 及以前
+     *       「开开关只入库、不删包」留下的）—— 与 {@link #enable} 同一条判据收掉。</li>
+     * </ol>
+     */
     public static long collect(Context ctx) {
+        dropOrphanManifests(ctx, STALE_AGE_MS);
+        long freed = dropMigratedApks(ctx);
         Set<String> live = new HashSet<String>();
         for (PkgManifest m : PkgIngest.all(ctx)) {
             for (PkgManifest.Entry e : m.entries) live.add(e.sha);
         }
-        long freed = Pkgs.get(ctx).gc(live);
+        freed += Pkgs.get(ctx).gc(live);
         // 顺带清 import/ 里的 oat/profile 残留（APK 已删的那些）
         freed += sweepImportLeftovers(ctx);
         Log.i(TAG, "cas gc: live=" + live.size() + " freed=" + freed + " B");
+        return freed;
+    }
+
+    /**
+     * 收掉孤儿清单（见 {@link #collect}）。只动「登记表里没有、盘上也没有、且不是刚建的」。
+     *
+     * @param ageMs 年龄闸门；自检传 0 来驱动（生产用 {@link #STALE_AGE_MS}）
+     */
+    static int dropOrphanManifests(Context ctx, long ageMs) {
+        int dropped = 0;
+        long now = System.currentTimeMillis();
+        File dir = Importer.importDir(ctx);
+        for (PkgManifest m : PkgIngest.all(ctx)) {
+            if (m == null || m.vkey == null || !m.vkey.startsWith("import:")) continue;
+            String name = m.vkey.substring("import:".length());
+            if (name.isEmpty()) continue;
+            // 还有登记 ⇒ 这是正常版本（包在池里、盘上没文件），不能动
+            if (Config.get().importEntry(name) != null) continue;
+            // 包还在盘上 ⇒ 可能是没登记的散件，别动（删清单只会让它更看不见）
+            if (dir != null && new File(dir, name).isFile()) continue;
+            File f = PkgManifest.fileOf(ctx, m.vkey);
+            long t = f.lastModified();
+            if (t <= 0 || now - t < ageMs) continue;
+            PkgManifest.drop(ctx, m.vkey);
+            dropped++;
+            Log.i(TAG, "cas sweep: dropped orphan manifest " + m.vkey);
+        }
+        return dropped;
+    }
+
+    /**
+     * 迁移遗留：开关已开、清单齐全，却还留着原包（rc2 及以前只入库不删包）。
+     * 判据与 {@link #enable} 完全一致 —— 任何一条不成立就不删。
+     *
+     * @return 删掉的字节数
+     */
+    static long dropMigratedApks(Context ctx) {
+        if (!Config.get().casGameEnabled()) return 0;
+        File dir = Importer.importDir(ctx);
+        if (dir == null || !dir.isDirectory()) return 0;
+        long freed = 0;
+        JSONArray a = Config.get().imports();
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o == null) continue;
+            String name = o.optString("file", "");
+            if (name.isEmpty()) continue;
+            File apk = new File(dir, name);
+            if (!apk.isFile()) continue;
+            PkgManifest m = PkgManifest.read(PkgManifest.fileOf(ctx, "import:" + name));
+            if (m == null || m.arc == null || !m.arc.eligible) continue;
+            if (!PkgRestore.complete(ctx, m)) continue;
+            // 这个实例正在跑的时候别动它的本体（与 enable 的调用前提一致）
+            if (WriteGate.blockedVersion(ctx, "import:" + name)) continue;
+            long len = apk.length();
+            apk.setWritable(true);
+            if (!apk.delete()) {
+                Log.w(TAG, "cas migrate: cannot delete " + apk);
+                continue;
+            }
+            new File(dir, name + ".origin").delete();
+            freed += len;
+            Log.i(TAG, "cas migrate: dropped " + name + " (" + Util.formatSize(len) + ")");
+        }
         return freed;
     }
 

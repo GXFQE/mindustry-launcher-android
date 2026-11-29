@@ -6286,6 +6286,69 @@ public final class SelfTest {
         }
         ok(stat, L, dropOk,
                 "★ 删版本要清清单：PkgManifest.drop 连 `.json` 与 `.json.part` 一起收");
+
+        //   第 443 轮：孤儿清单与"迁移遗留"的清扫。两条判据都要能算出 false：
+        //   ① 没登记、没文件、过年龄闸门 ⇒ 清单被收；刚建的（闸门内）⇒ 留着；
+        //   ② 池里不齐 ⇒ 盘上的包一个字节都不许动。
+        String orphan = "selftest-orphan-" + System.nanoTime() + ".apk";
+        String orphanKey = "import:" + orphan;
+        String fresh = "selftest-fresh-" + System.nanoTime() + ".apk";
+        String freshKey = "import:" + fresh;
+        boolean sweepOk;
+        try {
+            writeManifest(ctx, orphanKey, orphan, "0000000000000000000000000000000000000000000000000000000000000000");
+            int got = PkgAdmin.dropOrphanManifests(ctx, 0);
+            sweepOk = got >= 1 && !PkgManifest.fileOf(ctx, orphanKey).exists();
+            // 刚建的那条要用**生产闸门**再验一次：它不该被当成孤儿（ageMs=0 会连它一起收，
+            // 那样测的就只是"函数能删文件"，闸门本身没被钉住）
+            writeManifest(ctx, freshKey, fresh, "1111111111111111111111111111111111111111111111111111111111111111");
+            int kept = PkgAdmin.dropOrphanManifests(ctx, PkgAdmin.STALE_AGE_MS);
+            sweepOk = sweepOk && kept == 0 && PkgManifest.fileOf(ctx, freshKey).exists();
+        } catch (Throwable t) {
+            sweepOk = false;
+        } finally {
+            PkgManifest.drop(ctx, orphanKey);
+            PkgManifest.drop(ctx, freshKey);
+        }
+        ok(stat, L, sweepOk,
+                "★ 孤儿 CAS 清单会被收（没有登记、没有包），刚建的不动（年龄闸门）");
+
+        String mig = "selftest-mig-" + System.nanoTime() + ".apk";
+        String migKey = "import:" + mig;
+        File migApk = new File(Importer.importDir(ctx), mig);
+        boolean migOk;
+        try {
+            Util.atomicWriteText(migApk, "fake-apk");
+            org.json.JSONObject reg = new org.json.JSONObject();
+            reg.put("file", mig);
+            reg.put("label", "selftest-mig");
+            Config.get().addImport(reg);
+            // 池里不齐（sha 指向一个不存在的对象）⇒ 不许删包
+            writeManifest(ctx, migKey, mig, "2222222222222222222222222222222222222222222222222222222222222222");
+            PkgAdmin.dropMigratedApks(ctx);
+            migOk = migApk.isFile();
+        } catch (Throwable t) {
+            migOk = false;
+        } finally {
+            Config.get().removeImport(mig);
+            PkgManifest.drop(ctx, migKey);
+            migApk.setWritable(true);
+            migApk.delete();
+        }
+        ok(stat, L, migOk,
+                "★ 迁移收包只收「池里齐全」的：池不齐时盘上的包不许动");
+    }
+
+    /** 造一条只用于清扫判据的清单（一条条目、`arc.eligible`）。 */
+    private static void writeManifest(Context ctx, String vkey, String file, String sha) throws java.io.IOException {
+        PkgManifest m = new PkgManifest();
+        m.vkey = vkey;
+        m.file = file;
+        m.label = file;
+        m.size = 8;
+        m.arc = new PkgManifest.Arc("selftest", true, "");
+        m.entries.add(new PkgManifest.Entry("assets/x", sha, 8, 0, 0));
+        m.write(PkgManifest.fileOf(ctx, vkey));
     }
 
     /**
