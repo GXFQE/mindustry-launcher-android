@@ -251,14 +251,21 @@ public final class Importer {
         if (taken && clash.isFile()) {
             same = Util.md5(clash).equals(md5Tmp);
         } else if (taken) {
-            // CAS 开了之后原包已经被删（内容在池里）⇒ 名字被占用的证据只剩清单
+            // CAS 开了之后原包已经被删（内容在池里）⇒ 名字被占用的证据只剩清单。
+            // 清单里的 apkSha256 可能是**重建包**的字节（PkgRestore 写回时与原件不同），
+            // 所以先比导入时记下的 md5（那是原件），再比原件哈希（originSha256 / 老清单的 apkSha256）。
             PkgManifest prev = PkgManifest.read(PkgManifest.fileOf(ctx, "import:" + base));
-            String sha = prev == null ? "" : PkgManifest.patchSha(prev);
-            if (!sha.isEmpty()) {
-                try {
-                    same = sha.equalsIgnoreCase(Pkgs.sha256Of(tmp));
-                } catch (IOException e) {
-                    same = false;      // 读不出来就按"内容不同"处理：宁可多一行，也不要静默覆盖
+            String prevMd5 = prev == null || prev.md5 == null ? "" : prev.md5.trim();
+            if (!prevMd5.isEmpty() && prevMd5.equalsIgnoreCase(md5Tmp)) {
+                same = true;
+            } else {
+                String sha = prev == null ? "" : PkgManifest.patchSha(prev);
+                if (!sha.isEmpty()) {
+                    try {
+                        same = sha.equalsIgnoreCase(Pkgs.sha256Of(tmp));
+                    } catch (IOException e) {
+                        same = false;      // 读不出来就按"内容不同"处理：宁可多一行，也不要静默覆盖
+                    }
                 }
             }
         }
