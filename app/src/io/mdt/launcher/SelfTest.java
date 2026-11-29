@@ -6239,16 +6239,29 @@ public final class SelfTest {
         File nm2 = new File(impDir, stem + " (2).apk");
         boolean nameOk;
         try {
-            nameOk = (stem + ".apk").equals(Importer.nextFreeName(impDir, stem + ".apk"));
+            nameOk = (stem + ".apk").equals(Importer.nextFreeName(ctx, impDir, stem + ".apk"));
             Util.atomicWriteText(nm1, "x");
-            nameOk = nameOk && (stem + " (2).apk").equals(Importer.nextFreeName(impDir, stem + ".apk"));
+            nameOk = nameOk && (stem + " (2).apk").equals(Importer.nextFreeName(ctx, impDir, stem + ".apk"));
             Util.atomicWriteText(nm2, "x");
-            nameOk = nameOk && (stem + " (3).apk").equals(Importer.nextFreeName(impDir, stem + ".apk"));
+            nameOk = nameOk && (stem + " (3).apk").equals(Importer.nextFreeName(ctx, impDir, stem + ".apk"));
         } catch (Throwable t) {
             nameOk = false;
         } finally {
             nm1.delete();
             nm2.delete();
+        }
+        // 文件被 CAS 收走后名字仍然有主：登记表里还在 ⇒ 不许把同一个名字再发一次
+        // （第 441 轮真机：只看文件在不在 ⇒ free 仍是原名 ⇒ 改名目标 = 自己 ⇒ 删掉自己后 rename 必败）
+        try {
+            org.json.JSONObject reg = new org.json.JSONObject();
+            reg.put("file", stem + ".apk");
+            reg.put("label", stem);
+            Config.get().addImport(reg);
+            nameOk = nameOk && (stem + " (2).apk").equals(Importer.nextFreeName(ctx, impDir, stem + ".apk"));
+        } catch (Throwable t) {
+            nameOk = false;
+        } finally {
+            Config.get().removeImport(stem + ".apk");
         }
         ok(stat, L, nameOk,
                 "★ 同名导入不覆盖：名字被占用就往后挪（foo.apk → foo (2).apk → foo (3).apk）");

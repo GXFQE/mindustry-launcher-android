@@ -76,8 +76,8 @@ public final class Importer {
      * 判"内容是否相同"由调用方用 md5 判（同一个文件重复导入仍然走原来的原子替换，
      * 否则每导一次就会多一行同名版本）。
      */
-    public static String nextFreeName(File dir, String want) {
-        if (!new File(dir, want).exists()) return want;
+    public static String nextFreeName(Context ctx, File dir, String want) {
+        if (!nameTaken(ctx, dir, want)) return want;
         String stem = want;
         String ext = "";
         int dot = want.lastIndexOf('.');
@@ -87,9 +87,20 @@ public final class Importer {
         }
         for (int i = 2; i < 1000; i++) {
             String c = stem + " (" + i + ")" + ext;
-            if (!new File(dir, c).exists()) return c;
+            if (!nameTaken(ctx, dir, c)) return c;
         }
         return stem + "-" + System.currentTimeMillis() + ext;
+    }
+
+    /**
+     * 这个名字还有没有主。**不能只看文件在不在**（第 441 轮真机）：
+     * CAS 收走原包后 `import/<名>.apk` 已经不在了，可登记与清单还在 ——
+     * 只看文件就会把同一个名字再发一次，撞上自己的 `.part`（改名到自身 ⇒ 先删自己再 rename ⇒ 必失败）。
+     */
+    private static boolean nameTaken(Context ctx, File dir, String name) {
+        if (new File(dir, name).exists()) return true;
+        if (Config.get().importEntry(name) != null) return true;
+        return PkgManifest.read(PkgManifest.fileOf(ctx, "import:" + name)) != null;
     }
 
     /** 拷贝 + 校验 + 预热预检 + 登记。失败抛 IOException（.part 副本已清理）。 */
@@ -235,17 +246,15 @@ public final class Importer {
         //   只有内容不同才另起名字。
         String md5Tmp = Util.md5(tmp);
         File clash = new File(dir, base);
-        boolean taken = false;
+        boolean taken = nameTaken(ctx, dir, base);
         boolean same = false;
-        if (clash.isFile()) {
-            taken = true;
+        if (taken && clash.isFile()) {
             same = Util.md5(clash).equals(md5Tmp);
-        } else {
+        } else if (taken) {
             // CAS 开了之后原包已经被删（内容在池里）⇒ 名字被占用的证据只剩清单
             PkgManifest prev = PkgManifest.read(PkgManifest.fileOf(ctx, "import:" + base));
             String sha = prev == null ? "" : PkgManifest.patchSha(prev);
             if (!sha.isEmpty()) {
-                taken = true;
                 try {
                     same = sha.equalsIgnoreCase(Pkgs.sha256Of(tmp));
                 } catch (IOException e) {
@@ -254,7 +263,7 @@ public final class Importer {
             }
         }
         if (taken && !same) {
-            String free = nextFreeName(dir, base);
+            String free = nextFreeName(ctx, dir, base);
             File moved = new File(dir, free + ".part");
             if (moved.exists()) { moved.setWritable(true); moved.delete(); }
             if (!tmp.renameTo(moved)) {
@@ -346,6 +355,20 @@ public final class Importer {
             Log.w(TAG, "import entry build failed: " + je);
         }
         Config.get().addImport(e);
+        // 第 442 轮：去重已经开着时导进来的包也要收掉原包 —— 否则 `import/<名>.apk`
+        // 与池里的对象各占一份，存储页会同时列出「导入的游戏包」和「共用文件」。
+        // 判据与 `PkgAdmin.enable` 同一条：清单在、池里条目齐、arc 可用。
+        if (casManifest != null && casManifest.arc != null && casManifest.arc.eligible
+                && PkgRestore.complete(ctx, casManifest) && Config.get().casGameEnabled()) {
+            long len = file.length();
+            file.setWritable(true);
+            if (file.delete()) {
+                new File(dir, base + ".origin").delete();
+                Log.i(TAG, "import cas: dropped " + base + " (" + Util.formatSize(len) + ")");
+            } else {
+                Log.w(TAG, "import cas: cannot delete " + file);
+            }
+        }
         Log.i(TAG, "import ok: " + e);
         return e;
     }
