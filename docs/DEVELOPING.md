@@ -680,7 +680,7 @@ SelfTest        见上（现在含 ㊾ 等成组断言；`dev_m3_selftest` 触�
 
 | 类别 | 现状 | 说明 |
 |---|---|---|
-| `evidence/*.png` 真机截图（211 张、约 60 MB） | **已移出仓库** | 文档里仍按文件名引用（`evidence/xxx.png`），那是**来源标注**；图集存在本地归档，需要时取回 |
+| `evidence/**/*.png` 真机截图（历史峰值 211 张、约 60 MB） | **不在仓库内**（例外：`m3-click-1-confirm.png` / `m3-click-2-after.png` / `plugin-wording-and-uninstall-toast.png` 三张历史上已入库） | 文档里仍按文件名引用（`evidence/xxx.png`），那是**来源标注**；图集存在本地归档，需要时取回 |
 | `evidence/*.txt` / `*.tsv` 文本与数据证据 | **在仓库内**（约 0.8 MB） | 报告、对照表、逐字抄录 —— 体量小、信息密度高，留着 |
 | 开发笔记（`REF §n` / `REFERENCE §n` 指向的） | 不在仓库内 | 「为什么这么改」的判决书 |
 | 探针工程 `归档/MDT-Android-Dev/`、桌面版 `MDT-Dev/` | 不在仓库内 | 机制证据与对照实现 |
