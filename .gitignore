@@ -9,6 +9,9 @@
 /.build-trash/
 *.apk
 *.idsig
+# update.json = tools/make-update-json.py 从当次 APK 现算的发布清单（哈希 / 版本 / 下载地址），
+# 只随 release 上传、每次发版都变 ⇒ 不进仓库。
+/update.json
 # ★ 例外：内置插件（随本体发放）由 plugins/<id>/build.sh 构建后拷进来 ——
 #   漏提交 = 产品版静默少一个内置插件（编译与门禁都不响）。
 !app/assets/plugins/*.apk

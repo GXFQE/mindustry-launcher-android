@@ -668,6 +668,24 @@ SelfTest        见上（现在含 ㊾ 等成组断言；`dev_m3_selftest` 触�
 > 技术选型（2026-09-30 定）：**新建独立工程、纯 framework 控件（零依赖、无 Gradle）、
 > v1 仅本地（已装扫描 + 导入），网络下载留 v2。**
 
+## 仓库布局（别往根上散落）
+
+仓库根**只放三样**：入口文件、固定目录、被 `.gitignore` 覆盖的构建 / 发布产物。
+
+| 位置 | 放什么 | 例子 |
+|---|---|---|
+| 仓库根 · 文件 | 入口文档与构建脚本 | `README*.md` `FLOWS.md` `BACKLOG.md` `FEATURE.md` `CONTRIBUTING*.md` `LICENSE` `build.sh` `.gitignore` `.gitattributes` |
+| 仓库根 · 目录 | 固定结构 | `.github/` `app/` `docs/` `evidence/` `plugins/` `spike/` `tools/` |
+| 仓库根 · 临时（必须被忽略） | 构建与发布产物 | `build/` `*.apk` `*.idsig` `*.log` `update.json` —— 发布时从根上 `gh release upload`，用完删不删随意 |
+| `docs/` 根 | 只放入口文档 | `DEVELOPING` `RELEASING` `PLUGIN-API` `glossary` `REFERENCES`；其余按主题进 `docs/<主题>/`（`flows/` `backlog/` `plans/` `history/` `crash-corpus/`） |
+| 仓库外 | 夹具 / 下载物 / 本机上下文 | `归档/`（实验台、诊断、唯一副本）、`.dsh/`（记忆 / 研究 / 截图 / 发布底稿）、`AGENTS.md` |
+
+三条判据：
+
+1. **文档只写现状**：解释"为什么是现在这样"可以，别把逐轮过程搬进文档 —— 轮次与判据写 `.dsh/memory/next/NN`，要讲来由给一个指针（F 编号 / `REF §n`）就够。
+2. **新文件先问归属**：入口？主题子目录？还是只在这台机器上有意义？"暂时放根上"最后都会变成永久的。
+3. **自检**：`git status --short` 在仓库根不该出现未跟踪的新文件；`git ls-files --others --exclude-standard` 只该看到发布临时件（`*.apk` / `*.log` / `update.json` 都在忽略表里）。
+
 ## 实现过程 / 历史验证记录
 
 逐轮的实现细节与真机验证记录见 [`docs/history/`](history/README.md)
