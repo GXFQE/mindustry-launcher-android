@@ -169,7 +169,7 @@ echo "SDK  = $SDK"
 echo
 
 # ---- [0/4] i18n gate --------------------------------------------------------
-# 国际化门禁（研究文档 docs/i18n-feasibility.md 的 P0）。检查器是纯 Python、
+# 国际化门禁（研究文档 docs/plans/archive/i18n-feasibility.md 的 P0）。检查器是纯 Python、
 # 不碰工具链，所以放在最前面 —— 资源树坏了就早失败，别等 aapt2 跑完。
 #
 # ★ 两道，顺序不能换：
@@ -205,7 +205,7 @@ else
     echo "  readable report : $PYTHON tools/i18n-check.py --utf8" >&2
     echo "  prove the ruler : $PYTHON tools/i18n-check.py --selftest" >&2
     echo "  known-defect log: tools/i18n-known.txt" >&2
-    echo "  why / phasing   : docs/i18n-feasibility.md" >&2
+    echo "  why / phasing   : docs/plans/archive/i18n-feasibility.md" >&2
     exit 1
   fi
   echo
@@ -254,6 +254,39 @@ if [ -f "$WRITE_GATE_CHECK" ]; then
     echo "FAIL: write-gate meta-assertion did not pass (see above)." >&2
     echo "  why: docs/plans/2026-10-31-多实例并行可行性.md §12.19" >&2
     echo "  ruler: $PYTHON tools/write-gate-check.py --selftest" >&2
+    exit 1
+  fi
+  echo
+fi
+
+
+# ---- [0/4] docs gate ---------------------------------------------------------
+# 文档门禁（文档机制 P3）：文档不是构建产物，但它坏起来的症状同样是"静默" ——
+# 新文档没人登记 = 等于不存在；文件搬走后链接变死链；plans 只进不出；根上散落新文件。
+# 四条判据都在 tools/check-docs.py（先 --selftest 证明这把尺子有牙，再真检查）：
+#   DOC-01  docs/ 每个顶层条目都在 docs/README.md 里登记
+#   DOC-02  docs/**/*.md 与根上入口 md 的相对链接都指向存在的文件 / 目录
+#   DOC-03  docs/plans/*.md（不含 archive/）首 5 行有「状态：」
+#   DOC-04  仓库根上没有未跟踪的新文件（产物目录 / apk / idsig 已由 .gitignore 覆盖）
+# ★ 应急开关：SKIP_DOCS_CHECK=1 ./build.sh
+DOCS_CHECK="$(jpath "$ROOT/tools/check-docs.py")"
+if [ "${SKIP_DOCS_CHECK:-}" = "1" ]; then
+  echo "== [0/4] docs check: SKIPPED (SKIP_DOCS_CHECK=1) =="
+  echo
+elif [ ! -f "$DOCS_CHECK" ]; then
+  echo "== [0/4] docs check: NOT INSTALLED (tools/check-docs.py missing) =="
+  echo
+else
+  echo "== [0/4] docs check =="
+  if ! "$PYTHON" "$DOCS_CHECK" --selftest; then
+    echo "FAIL: tools/check-docs.py failed its own meta-assertions." >&2
+    echo "      The ruler is broken -- fix tools/check-docs.py first." >&2
+    exit 1
+  fi
+  if ! "$PYTHON" "$DOCS_CHECK" --root "$(jpath "$ROOT")"; then
+    echo "FAIL: docs check did not pass (see above)." >&2
+    echo "  entry page : docs/README.md" >&2
+    echo "  conventions: docs/conventions.md" >&2
     exit 1
   fi
   echo

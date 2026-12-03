@@ -41,6 +41,7 @@
 提交前看一遍：
 
 ```powershell
+python tools/check-docs.py  # 登记 / 死链 / plans 状态 / 根上散落 —— 构建里也跑这一份
 git status --short          # 仓库根上不该出现未跟踪的新文件（位置规则见 DEVELOPING「仓库布局」）
 git diff --cached           # 段落有没有被拆成多行；有没有「（某年某月某日 用户要求）」式叙事
 git log -1 --pretty=%B      # 提交信息是否一段一行
