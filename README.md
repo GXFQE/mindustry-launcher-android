@@ -211,9 +211,8 @@ yourself — even just a few lines — see **Translation file** below.
   ([简体中文](CONTRIBUTING.zh.md))
 - **[FEATURE.md](FEATURE.md)** — how this manager compares with the three other Android launchers of
   the period (22 items, judged from source rather than their READMEs)
-- **[docs/DEVELOPING.md](docs/DEVELOPING.md)** — build chain, `dev_*` direct entries, module
-  boundaries and a map of the documentation (in Chinese for now)
-- **[docs/history/](docs/history/README.md)** — per-round implementation and on-device verification records
+- **[docs/README.md](docs/README.md)** — all the documentation: build chain and `dev_*` entries,
+  how-to guides, design notes and the glossary (in Chinese for now)
 
 ## Credits
 

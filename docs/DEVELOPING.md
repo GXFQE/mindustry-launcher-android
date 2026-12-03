@@ -211,7 +211,7 @@ aapt2 会把这里的注释**原样搬进生成的 `R.java` 当 Javadoc** ⇒ �
 
 ★ **自检的语言被钉死在 `LocaleMode.SELFTEST`（zh）**，**不跟用户的设置走** ——
 否则用户把界面切成英文之后，那 15 条"照中文写的"断言会红一片（那不是回归）。
-真正的做法是让断言与语言无关 / 中英双跑，见 `docs/i18n-feasibility.md` §7.3（P1-B）。
+真正的做法是让断言与语言无关 / 中英双跑，见 `docs/plans/archive/i18n-feasibility.md` §7.3（P1-B）。
 
 ### 文案取值：一律走 `Trans`（2026-10-07 起）
 
@@ -328,7 +328,7 @@ SAF `ACTION_CREATE_DOCUMENT`（`Exporter.createDoc`）让用户选落点。
 > [`plans/i18n-p3.md`](plans/i18n-p3.md)。
 
 > 设计与成本定案（含"方案 A 编进 APK vs 方案 B 用户自带"的对照，以及游戏侧外部语言包的实测）见
-> [`i18n-user-bundles.md`](i18n-user-bundles.md)。
+> [`plans/archive/i18n-user-bundles.md`](plans/archive/i18n-user-bundles.md)。
 
 ### 国际化门禁（P0，2026-10-04）
 
@@ -377,7 +377,7 @@ SKIP_I18N_CHECK=1 ./build.sh             # 应急关掉（会打一行很响的 
 
 **改动 `app/res/` 或加语言目录前，先跑一遍 `--selftest`** —— 它是唯一能证明
 "门禁真的会拦住东西"的手段。完整的国际化研究（现状、路线、分期、判据）见
-**`docs/i18n-feasibility.md`**。
+**`docs/plans/archive/i18n-feasibility.md`**。
 
 ### 内容文件：致谢与彩蛋（2026-10-29）
 
@@ -633,58 +633,9 @@ SelfTest        见上（现在含 ㊾ 等成组断言；`dev_m3_selftest` 触�
 
 ## 文档地图
 
-| 文件 | 写什么 |
-|---|---|
-| [README.md](../README.md) | **给使用者看的**：是什么 / 怎么用 / 能做什么 / 还没有什么 —— ★ **默认是英文** |
-| [README.zh.md](../README.zh.md) | 上面那份的**简体中文版**（两份结构一一对应，改一份记得改另一份） |
-| [CONTRIBUTING.md](../CONTRIBUTING.md) / [CONTRIBUTING.zh.md](../CONTRIBUTING.zh.md) | **贡献规则**（英文默认 / 中文版）：AI 使用、自检 + 真机手点、哪些改动可能不合并、翻译与插件 / 内置插件请求 |
-| [`glossary.md`](glossary.md) | **术语表**：一个概念只许一种叫法（界面 / 发布说明 / `docs/` 共用）；用户可见词 + 内部词 + 缩写，改词两处一起改 |
-| `DEVELOPING.md`（本文） | 构建、`dev_*` 直通口、模块边界、文档地图 |
-| [`RELEASING.md`](RELEASING.md) | **版本号与发布规则**（2026-10-24 定）：三段式 / preview·rc·稳定 / `versionCode` 算法 / tag 与说明格式 / 发版前清单 |
-| `BACKLOG.md`（**索引**） | 功能池：**是什么 / 为什么 / 已核实了什么**（正文在 `docs/backlog/`，9 片） |
-| [`i18n-feasibility.md`](i18n-feasibility.md) | 2026-10-04 那次国际化的**可行性研究**（默认语言翻英 / 应用内切语言 / 门禁 15 规则）；已落地 |
-| [`i18n-user-bundles.md`](i18n-user-bundles.md) | ★ **用户自带翻译文件**的设计稿与成本定案：为什么没有捷径（`resources.arsc` vs properties）、1452 处改动面的实测、方案 A/B 对照、游戏侧外部语言包实测（`<槽根>/bundle`）、4 条待复核 |
-| **`FLOWS.md`**（**索引**） | ★ **怎么动手**：逐个功能的「改动面 → 步骤 → 验收 → 坑」（正文在 `docs/flows/`，**20 片**；第 15~20 片 = F22 蓝图 / F23 崩溃分析 / F24 批量导入导出 / F25 分享包 / F26 脱敏日志 / 阶段 14 版本多槽） |
-| `docs/history/README.md`（**索引**） | 逐轮的**实现与真机验证记录**（2026-10-04 从 README 整节搬出，内容一字未改；正文 23 片）—— ⚠️ **它停在搬出那一刻（F21 / 第 43 轮）**，此后轮次看下一条 |
-| 2026-10-04 之后的新轮次 | 实现与验证记录写在 **`docs/flows/` 对应的 F 分片**里（如 F22 = 第 108~113 轮），本机开发笔记（`.dsh/memory/NEXT.md` + `ref/`）另有一份带判据的流水 —— **两者都不随本仓发布的部分只作来源标注** |
-| `spike/spike-datadir/RESULT.md` | `mindustry.data.dir` 注入 spike 的完整实验证据（✅ 成立）与实施清单 |
-| [`crash-corpus/README.md`](crash-corpus/README.md)（**索引**） | ★ **崩溃日志语料库**（**14 片**）：真实崩溃日志的**已脱敏**原文，按类别分片 —— 「**40 条异常签名** + **52 份桌面现成报告**（按 **有 `Likely Cause` / 数据损坏类 / 其它无归因** 分 09a·09b·09c）+ **12 份安卓设备报告** + **13 片 = ART 措辞**（安卓运行期实测的四句话，与桌面 HotSpot 完全不同款 —— F23 的抽针判据靠它）+ **14 片 = 真机造崩（自造 Java dex 模组的完整报告 + 源码 + 配方）**」。用途是给**崩溃归因 / 日志解析**当回归语料与夹具（含 `Likely Cause` 有无、`Patches` 有无、Java 堆 OOM 与显存 OOM 的区分）；另见 [`crash-corpus/TAXONOMY.md`](crash-corpus/TAXONOMY.md) —— **异常分类总表**（按族归类 + 标"能不能归因到模组"；★ 口径：真实日志 / 会话提及**分两列**，只有前者能当"崩过几次"；甲层真实日志 **19 种 / 174 次**） |
-| **`REF §n`**（散见各文档） | 「为什么这么改」的**开发笔记编号** —— 该笔记**不随本仓发布**，出现处只作来源标注 |
-| 当前进度 / 下一步 | 不维护**全局里程碑表**（半更新的表比没有更误导）—— 各批次完成状态见 `docs/flows/02-一-总顺序.md` 与 `docs/backlog/07-五-建议的动手顺序.md` |
+**所有文档的入口、每份写什么、当前状态，统一见 [`docs/README.md`](README.md)** —— 新增 / 移动 / 删除文档都必须在那一页登记。本文件只写与「构建和开发」直接相关的部分：构建链、`dev_*` 直通口、文案取值、国际化门禁、模块边界、仓库布局、证据存放策略。
 
-> ⚠️ **本仓文档与代码注释里的 `归档/MDT-Android-Dev/`、`MDT-Dev/`、`_lab/` 路径，以及
-> `REF §n` / `REFERENCE §n` 引用，都只作「来源标注」**（说明那条结论是怎么来的、
-> 对应哪份开发笔记），**都不是可点开的链接** —— 那些开发笔记与**探针工程**（八轮真机 /
-> 模拟器实测的机制证据）、**桌面版**一样，**都没有随本仓发布**。
-> 架构约束（六步加载配方、双 AssetManager、槽交换时机、删除兜底等）以探针工程那份为准，
-> `GameSlot.java` 头注释是速查版。本工程只做产品化，不复现实验。
-
-> **为什么文档这么拆**（2026-10-04）：`FLOWS.md`/`BACKLOG.md` 曾是 192 KB / 102 KB 的单文件
-> ⇒ 改成"索引 + 分片"，判据 = **分片拼回去与拆分前逐字节相同**（`docs/` 下的分片标题一个字都没改，
-> 旧引用照旧有效）。原来那张「状态」里程碑表**已删**：它只更到 F17d（一半都不到）—— 与其留一张
-> 半更新的，不如按批次看 `docs/flows/02-一-总顺序.md`（总顺序）与
-> `docs/backlog/07-五-建议的动手顺序.md`（动手顺序）。
-
-> 技术选型（2026-09-30 定）：**新建独立工程、纯 framework 控件（零依赖、无 Gradle）、
-> v1 仅本地（已装扫描 + 导入），网络下载留 v2。**
-
-## 仓库布局（别往根上散落）
-
-仓库根**只放三样**：入口文件、固定目录、被 `.gitignore` 覆盖的构建 / 发布产物。
-
-| 位置 | 放什么 | 例子 |
-|---|---|---|
-| 仓库根 · 文件 | 入口文档与构建脚本 | `README*.md` `FLOWS.md` `BACKLOG.md` `FEATURE.md` `CONTRIBUTING*.md` `LICENSE` `build.sh` `.gitignore` `.gitattributes` |
-| 仓库根 · 目录 | 固定结构 | `.github/` `app/` `docs/` `evidence/` `plugins/` `spike/` `tools/` |
-| 仓库根 · 临时（必须被忽略） | 构建与发布产物 | `build/` `*.apk` `*.idsig` `*.log` `update.json` —— 发布时从根上 `gh release upload`，用完删不删随意 |
-| `docs/` 根 | 只放入口文档 | `DEVELOPING` `RELEASING` `PLUGIN-API` `glossary` `REFERENCES`；其余按主题进 `docs/<主题>/`（`flows/` `backlog/` `plans/` `history/` `crash-corpus/`） |
-| 仓库外 | 夹具 / 下载物 / 本机上下文 | `归档/`（实验台、诊断、唯一副本）、`.dsh/`（记忆 / 研究 / 截图 / 发布底稿）、`AGENTS.md` |
-
-三条判据：
-
-1. **文档只写现状**：解释"为什么是现在这样"可以，别把逐轮过程搬进文档 —— 轮次与判据写 `.dsh/memory/next/NN`，要讲来由给一个指针（F 编号 / `REF §n`）就够。
-2. **新文件先问归属**：入口？主题子目录？还是只在这台机器上有意义？"暂时放根上"最后都会变成永久的。
-3. **自检**：`git status --short` 在仓库根不该出现未跟踪的新文件；`git ls-files --others --exclude-standard` 只该看到发布临时件（`*.apk` / `*.log` / `update.json` 都在忽略表里）。
+> ⚠️ 文档与代码注释里出现的 `归档/MDT-Android-Dev/`、`MDT-Dev/`、`_lab/` 路径，以及 `REF §n` / `REFERENCE §n` 引用，都只作「来源标注」（说明那条结论是怎么来的），**不是可点开的链接** —— 开发笔记与探针工程都不随本仓发布。架构约束以探针工程那份为准，`GameSlot.java` 头注释是速查版；本工程只做产品化，不复现实验。
 
 ## 实现过程 / 历史验证记录
 
