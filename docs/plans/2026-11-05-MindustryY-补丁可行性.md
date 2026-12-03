@@ -1,5 +1,7 @@
 # MindustryY 能不能做成「原版 + 补丁」？（2026-11-05 评估）
 
+状态：研究稿（结论：没走补丁路线）
+
 > 结论先说：**类 + 素材这一半能；它的核心功能（Shared Campaign 本机托管）不能**，
 > 因为那条路依赖一个**新的 Android Service + 独立进程**，而补丁机制只做
 > `prepend dex` + `AssetManager.addAssetPath`，改不了安装包的清单 / 组件 / 第二进程。
