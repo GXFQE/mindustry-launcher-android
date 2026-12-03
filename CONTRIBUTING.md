@@ -319,7 +319,7 @@ through it.
   [docs/DEVELOPING.md](docs/DEVELOPING.md);
 - **Partial translations are acceptable** (missing keys fall back to English), but state the
   coverage; to appear in the language picker, cover the main UI first;
-- Keep terminology consistent with the existing translation; do not invent your own terms;
+- Keep terminology consistent with the existing translation; do not invent your own terms (Chinese UI terms: [docs/glossary.md](docs/glossary.md));
 - Machine translation is fine as a draft, but it must be proofread; do not submit a whole
   “AI output, never read” translation;
 - Watch length and line breaks: buttons and rows have width budgets, and overly long strings break

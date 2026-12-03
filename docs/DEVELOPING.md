@@ -638,6 +638,7 @@ SelfTest        见上（现在含 ㊾ 等成组断言；`dev_m3_selftest` 触�
 | [README.md](../README.md) | **给使用者看的**：是什么 / 怎么用 / 能做什么 / 还没有什么 —— ★ **默认是英文** |
 | [README.zh.md](../README.zh.md) | 上面那份的**简体中文版**（两份结构一一对应，改一份记得改另一份） |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) / [CONTRIBUTING.zh.md](../CONTRIBUTING.zh.md) | **贡献规则**（英文默认 / 中文版）：AI 使用、自检 + 真机手点、哪些改动可能不合并、翻译与插件 / 内置插件请求 |
+| [`glossary.md`](glossary.md) | **术语表**：一个概念只许一种叫法（界面 / 发布说明 / `docs/` 共用）；用户可见词 + 内部词 + 缩写，改词两处一起改 |
 | `DEVELOPING.md`（本文） | 构建、`dev_*` 直通口、模块边界、文档地图 |
 | [`RELEASING.md`](RELEASING.md) | **版本号与发布规则**（2026-10-24 定）：三段式 / preview·rc·稳定 / `versionCode` 算法 / tag 与说明格式 / 发版前清单 |
 | `BACKLOG.md`（**索引**） | 功能池：**是什么 / 为什么 / 已核实了什么**（正文在 `docs/backlog/`，9 片） |
