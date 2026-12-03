@@ -20,7 +20,7 @@
 | [`DEVELOPING.md`](DEVELOPING.md) | 构建链、`dev_*` 直通口、文案取值、国际化门禁、模块边界、仓库布局、证据存放策略 | 现行 |
 | [`conventions.md`](conventions.md) | 写作与格式约定：一段一行不手动折行、文档只写现状、单一入口、术语唯一、拆片判据 | 现行 |
 | [`RELEASING.md`](RELEASING.md) | 版本号规则、发版前清单、发布说明写法规矩 | 现行 |
-| [`PLUGIN-API.md`](PLUGIN-API.md) | 插件接口契约：接口版本、`plugin.json`、三种落点、逐版记录 | 现行 |
+| [`PLUGIN-API.md`](PLUGIN-API.md)（门户）+ [`plugin-api/`](plugin-api/)（9 个分片） | 插件接口契约：接口版本、`plugin.json`、三种落点、逐版记录 | 现行 |
 | [`glossary.md`](glossary.md) | 术语表：用户可见词 / 内部词 / 缩写 | 现行 |
 | [`REFERENCES.md`](REFERENCES.md) | 外部参考（游戏与加载器源码入口、工具链出处） | 现行 |
 | [`flows/`](flows/) + [`FLOWS.md`](../FLOWS.md) | **怎么动手**：一个功能一片（F 编号），改动面 → 步骤 → 验收 → 坑 | 现行（索引在仓库根） |
