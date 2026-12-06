@@ -151,8 +151,13 @@ public final class PluginHost {
      * <p>v49（2026-11-19 第 396 轮）：`launch(versionKey, slot, hostPort, Launch)` —— 顺带把
      * 联机地址 `host:port` 带进游戏（宿主拼 `mindustry://`，游戏在 `ClientLoadEvent` 弹它自己的
      * 「要连接到 xxx 吗」确认框）。只接受 `host:port`，不收完整 URI。
+     *
+     * <p>v53（2026-12-06 Phase 1）：**插件 native 库 + `:game` worker** —— 插件 APK 可带
+     * `lib/<abi>/lib<name>.so`，{@code plugin.json} 加可选 `"worker": "<FQN>"`；宿主在
+     * `:game` 进程里按 `data/room.toml` 触发常驻 worker（{@link io.mdt.launcher.api.PluginWorker}）。
+     * 只有 `"api": 53` 及以上的插件才会跑 worker。老插件（无 `worker` / 无 `lib`）行为不变。
      */
-    public static final int API = 52;
+    public static final int API = 53;
     /**
      * 还认的**最老**契约版本。
      *

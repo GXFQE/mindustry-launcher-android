@@ -5465,8 +5465,8 @@ public final class SelfTest {
     private static void pluginV43(android.content.Context ctx, List<String> L, int[] stat) {
         L.add("");
         L.add("【v43 · 插件下载 / 模组写 / 网络扩充（第 378 轮）】");
-        ok(stat, L, PluginHost.API == 52 && PluginApi.DOC_VERSION == 52,
-                "版本：PluginHost.API 与 PluginApi.DOC_VERSION 都是 52（v52 起）");
+        ok(stat, L, PluginHost.API >= 52 && PluginApi.DOC_VERSION == PluginHost.API,
+                "版本：PluginHost.API 与 PluginApi.DOC_VERSION 一致，且 >= 52（v52 起）");
 
         boolean shape = true;
         try {
@@ -5966,8 +5966,8 @@ public final class SelfTest {
     private static void pluginV45(android.content.Context ctx, List<String> L, int[] stat) {
         L.add("");
         L.add("【v45 · 启动否决 + 身份（第 394 轮）】");
-        ok(stat, L, PluginHost.API == 52 && PluginApi.DOC_VERSION == 52,
-                "版本：PluginHost.API 与 PluginApi.DOC_VERSION 都是 52（v52 起）");
+        ok(stat, L, PluginHost.API >= 52 && PluginApi.DOC_VERSION == PluginHost.API,
+                "版本：PluginHost.API 与 PluginApi.DOC_VERSION 一致，且 >= 52（v52 起）");
 
         boolean shape = true;
         try {
@@ -6364,8 +6364,8 @@ public final class SelfTest {
     private static void pluginV48(Context ctx, List<String> L, int[] stat) {
         L.add("");
         L.add("【v48 · 插件立刻启动实例（第 395 轮）】");
-        ok(stat, L, PluginHost.API == 52 && PluginApi.DOC_VERSION == 52,
-                "版本：PluginHost.API 与 PluginApi.DOC_VERSION 都是 52（v52 起）");
+        ok(stat, L, PluginHost.API >= 52 && PluginApi.DOC_VERSION == PluginHost.API,
+                "版本：PluginHost.API 与 PluginApi.DOC_VERSION 一致，且 >= 52（v52 起）");
 
         boolean shape = true;
         try {
@@ -6422,8 +6422,8 @@ public final class SelfTest {
     private static void pluginV49(Context ctx, List<String> L, int[] stat) {
         L.add("");
         L.add("【v49 · 带着联机地址启动（第 396 轮）】");
-        ok(stat, L, PluginHost.API == 52 && PluginApi.DOC_VERSION == 52,
-                "版本：PluginHost.API 与 PluginApi.DOC_VERSION 都是 52（v52 起）");
+        ok(stat, L, PluginHost.API >= 52 && PluginApi.DOC_VERSION == PluginHost.API,
+                "版本：PluginHost.API 与 PluginApi.DOC_VERSION 一致，且 >= 52（v52 起）");
 
         boolean shape = true;
         try {
@@ -6467,8 +6467,8 @@ public final class SelfTest {
     private static void pluginV50(Context ctx, List<String> L, int[] stat) {
         L.add("");
         L.add("【v50 · 启动项（行）的写：加行 / 换槽 / 起名 / 挪位 / 删行（第 408 轮）】");
-        ok(stat, L, PluginHost.API == 52 && PluginApi.DOC_VERSION == 52,
-                "版本：PluginHost.API 与 PluginApi.DOC_VERSION 都是 52（v52 起）");
+        ok(stat, L, PluginHost.API >= 52 && PluginApi.DOC_VERSION == PluginHost.API,
+                "版本：PluginHost.API 与 PluginApi.DOC_VERSION 一致，且 >= 52（v52 起）");
 
         boolean shape = true;
         String miss = "";
@@ -6547,8 +6547,8 @@ public final class SelfTest {
     private static void pluginV51(Context ctx, List<String> L, int[] stat) {
         L.add("");
         L.add("【v51 · 槽与内容文件：建 / 改名 / 克隆 / 进中转站 / 改文件名（第 410 轮）】");
-        ok(stat, L, PluginHost.API == 52 && PluginApi.DOC_VERSION == 52,
-                "版本：PluginHost.API 与 PluginApi.DOC_VERSION 都是 52");
+        ok(stat, L, PluginHost.API >= 52 && PluginApi.DOC_VERSION == PluginHost.API,
+                "版本：PluginHost.API 与 PluginApi.DOC_VERSION 一致，且 >= 52");
 
         boolean shape = true;
         String miss = "";
@@ -6669,8 +6669,8 @@ public final class SelfTest {
     private static void pluginV52(Context ctx, List<String> L, int[] stat) {
         L.add("");
         L.add("【v52 · 宿主设置只读：launcherSettings / lastLaunch（第 411 轮）】");
-        ok(stat, L, PluginHost.API == 52 && PluginApi.DOC_VERSION == 52,
-                "版本：PluginHost.API 与 PluginApi.DOC_VERSION 都是 52（v52 起）");
+        ok(stat, L, PluginHost.API >= 52 && PluginApi.DOC_VERSION == PluginHost.API,
+                "版本：PluginHost.API 与 PluginApi.DOC_VERSION 一致，且 >= 52（v52 起）");
 
         boolean shape = true;
         String miss = "";

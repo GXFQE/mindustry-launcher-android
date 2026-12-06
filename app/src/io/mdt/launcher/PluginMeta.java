@@ -46,6 +46,12 @@ final class PluginMeta {
             K_AUTHOR = "author", K_DESC = "description";
 
     /**
+     * **v53**：`worker` = 插件在 `:game` 进程里的常驻入口类（可选；空 = 没有 worker）。
+     * 只有 `plugin.json` 的 `"api": 53` 及以上才会被用（见 {@link PluginWorkers}）。
+     */
+    static final String K_WORKER = "worker";
+
+    /**
      * 第 338 轮：**更新清单地址**（可选）。见 {@link #updateUrlOf(File)}。
      * ★ 只有 {@code assets/plugin.json} 这一处声明 —— 不给 meta-data 开第二个口子
      * （"同一件事两种写法"最后一定会漂）。
@@ -70,14 +76,20 @@ final class PluginMeta {
 
     /** 一个插件的自述（缺的项为 null）。 */
     static final class Info {
-        final String entry, name, version, author, description;
+        final String entry, name, version, author, description, worker;
 
         Info(String entry, String name, String version, String author, String description) {
+            this(entry, name, version, author, description, null);
+        }
+
+        Info(String entry, String name, String version, String author, String description,
+             String worker) {
             this.entry = entry;
             this.name = name;
             this.version = version;
             this.author = author;
             this.description = description;
+            this.worker = worker;
         }
 
         /** 入口类名（缺自述 ⇒ 默认入口；**永远不为空** —— 调用方不必再兜底）。 */
@@ -108,7 +120,8 @@ final class PluginMeta {
         } catch (Throwable ignored) {
         }
         return new Info(trim(m.get(K_ENTRY)), trim(m.get(K_NAME)), trim(m.get(K_VERSION)),
-                trim(m.get(K_AUTHOR)), pick(m, K_DESC, ctx == null ? null : Content.lang(ctx)));
+                trim(m.get(K_AUTHOR)), pick(m, K_DESC, ctx == null ? null : Content.lang(ctx)),
+                trim(m.get(K_WORKER)));
     }
 
     /**

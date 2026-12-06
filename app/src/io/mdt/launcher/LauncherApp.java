@@ -50,6 +50,14 @@ public class LauncherApp extends Application {
         // 历史版本把私有数据误放 getFilesDir()（会被游戏在首次启动时复制进数据根），
         // 这里幂等地搬到 app_hub。必须在 Config.load 之前做。
         Paths.migrateFromLegacy(this);
+        // ★ v53（Phase 1）：插件在 :game 里的常驻 worker。只在 :game 进程执行
+        //   （install 自己判进程名），worker 起在后台线程 ⇒ 不阻塞 Application。
+        //   失败只能记日志：这是启动路径，宁可没有隧道也不能拦住游戏。
+        try {
+            PluginWorkers.install(this);
+        } catch (Throwable t) {
+            Log.w(TAG, "plugin workers install failed: " + t);
+        }
         // ★ F0 一次性迁移（2026-10-02）：改造前的布局是「**当前槽 = 数据根本体 `files/`**」，
         //   升级后 `dirOf(当前槽)` 会指向还不存在的 `slot-<当前槽>` ⇒ 界面显示
         //   "当前槽 0 个文件"，用户会以为存档没了（文件其实都在 `files/`）。

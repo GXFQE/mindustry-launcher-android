@@ -450,9 +450,17 @@
             android:exported="false"
             android:process=":game"
             android:launchMode="singleTask"
+            android:taskAffinity="io.mdt.launcher.game"
             android:screenOrientation="user"
             android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize"
             android:resizeableActivity="true"/>
+        <!--
+          ★ 2026-12-06：`android:taskAffinity` 把游戏放进**独立任务**。
+            之前它与 MainActivity 同一条任务（真机 dumpsys：sz=2、顶上是 AndroidLauncher）⇒
+            桌面图标/最近任务只会把游戏顶到前台，看不到启动器；要回启动器只能退出游戏。
+            独立任务后：启动器任务留在后台，桌面图标回 MainActivity，游戏暂停但进程/隧道都活着，
+            从最近任务切回游戏即恢复。
+        -->
         <!--
           第 369 轮：**仅 dev 构建**的假 ContentProvider（自检用）—— 本行是占位符。
           `build.sh` 在 DEBUGGABLE=true 时把下面那行注释替换成一个真 <provider>；产品清单里
