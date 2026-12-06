@@ -41,8 +41,10 @@ point the game at that directory when it starts.
 ## Getting started
 
 1. **Get a game APK yourself** — this repository **does not include** the game. Use the official
-   Mindustry from the official channel, or a build such as MindustryX. (Heavily modified packages
-   may not load.)
+   Mindustry from the official channel, or a build such as MindustryX. Official stable releases ship
+   **no APK**, so for a stable version grab a prebuilt one from
+   [GXFQE/MindustryAPK](https://github.com/GXFQE/MindustryAPK) (built from the release tag and signed
+   by that repository — import it like any other APK). (Heavily modified packages may not load.)
 2. **Install the manager** — download it from
    [Releases](https://github.com/GXFQE/mindustry-launcher-android/releases) (the one marked
    Pre-release), or build it yourself (see [Building](docs/DEVELOPING.md#构建)). It requires

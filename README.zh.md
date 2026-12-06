@@ -39,7 +39,9 @@
 ## 怎么用
 
 1. **自己准备游戏 APK** —— 本仓库**不包含**游戏本体，请从官方渠道获取官方 Mindustry，
-   或 MindustryX 等构建的 APK。（魔改过的包不一定能加载。）
+   或 MindustryX 等构建的 APK。官方稳定版**不发 APK**，要稳定版就从
+   [GXFQE/MindustryAPK](https://github.com/GXFQE/MindustryAPK) 下预编译好的（按 release tag 编、由那个仓库签名，
+   当普通 APK 导入即可）。（魔改过的包不一定能加载。）
 2. **装上管理器** —— 从 [Releases](https://github.com/GXFQE/mindustry-launcher-android/releases)
    下载（标着 Pre-release 的那个），或者自己构建（见 [构建](docs/DEVELOPING.md#构建)）。要求
    **Android 8.0（API 26）** 及以上；开发期间在 **Android 16（API 36）** 真机上验证过。
