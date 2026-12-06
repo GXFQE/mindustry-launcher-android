@@ -8,7 +8,6 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
-import android.util.TypedValue;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -497,9 +496,19 @@ public class SettingsActivity extends BaseActivity {
                     getString(UpdateMode.labelRes(UpdateMode.of(this)))));
         }
         if (mUpdateLineSub != null) {
+            // 第 450 轮：副标题报的是**下载链**（勾选顺序）。
+            List<String> chain = Config.get().updateChain();
+            String value;
+            if (chain.isEmpty()
+                    || (chain.size() == 1 && Mirrors.DIRECT.equals(chain.get(0)))) {
+                value = Trans.get(this, R.string.update_line_chain_none);
+            } else if (chain.size() == 1) {
+                value = UpdateLineUi.label(this, chain.get(0));
+            } else {
+                value = Trans.get(this, R.string.update_line_chain_n_fmt, chain.size());
+            }
             mUpdateLineSub.setText(Trans.get(SettingsActivity.this,
-                    R.string.set_update_line_sub_fmt,
-                    UpdateLineUi.label(this, Config.get().updateMirror())));
+                    R.string.set_update_line_sub_fmt, value));
         }
         if (mSigSub != null) {
             // 副标题 = 当前模式，统一带「当前：」。
@@ -920,80 +929,55 @@ public class SettingsActivity extends BaseActivity {
         final LinearLayout body = mTrustBody;
         if (body == null) return;
         body.removeAllViews();
-        body.addView(trustText(Trans.get(this, R.string.sig_trust_intro), R.color.fg_muted));
-        body.addView(trustRow(Trans.get(this, R.string.sig_trust_official),
-                Trans.get(this, R.string.sig_trust_builtin) + " · " + PluginTrust.shortFp(SigTrust.OFFICIAL_FP),
-                null));
-        body.addView(trustRow(Trans.get(this, R.string.sig_trust_mdtx),
-                Trans.get(this, R.string.sig_trust_builtin) + " · " + PluginTrust.shortFp(SigTrust.MDTX_FP),
-                null));
+        body.addView(Util.cardNote(this, Trans.get(this, R.string.sig_trust_intro)));
         List<String[]> customs = SigTrust.custom(this);
-        if (customs.isEmpty()) {
-            body.addView(trustText(Trans.get(this, R.string.sig_trust_none), R.color.fg_muted));
-        } else {
-            for (String[] e : customs) {
-                final String fp = e[0];
-                String label = e.length > 1 && e[1] != null && !e[1].isEmpty() ? e[1] : fp;
-                body.addView(trustRow(label,
-                        PluginTrust.shortFp(fp) + " · " + Trans.get(this, R.string.sig_trust_tap_remove),
-                        new View.OnClickListener() {
-                            @Override public void onClick(View v) { confirmRemoveCert(fp, label); }
-                        }));
-            }
+        List<CardTable.Entry> rows = new ArrayList<>();
+        rows.add(new CardTable.Entry(SigTrust.OFFICIAL_FP,
+                Trans.get(this, R.string.sig_trust_official),
+                Trans.get(this, R.string.card_builtin) + " · "
+                        + PluginTrust.shortFp(SigTrust.OFFICIAL_FP),
+                true));
+        rows.add(new CardTable.Entry(SigTrust.MDTX_FP,
+                Trans.get(this, R.string.sig_trust_mdtx),
+                Trans.get(this, R.string.card_builtin) + " · "
+                        + PluginTrust.shortFp(SigTrust.MDTX_FP),
+                true));
+        for (String[] e : customs) {
+            String label = e.length > 1 && e[1] != null && !e[1].isEmpty() ? e[1] : e[0];
+            rows.add(new CardTable.Entry(e[0], label,
+                    Trans.get(this, R.string.card_custom) + " · " + PluginTrust.shortFp(e[0]),
+                    false));
         }
-        body.addView(trustRow(Trans.get(this, R.string.sig_trust_add), null,
+        body.addView(CardTable.build(this, rows, false, new CardTable.Listener() {
+            @Override public void onPick(String key) {
+            }
+
+            @Override public void onRemove(String key) { confirmRemoveCert(key); }
+        }));
+        if (customs.isEmpty()) {
+            body.addView(Util.cardNote(this, Trans.get(this, R.string.sig_trust_none)));
+        }
+        body.addView(Util.cardRow(this, Trans.get(this, R.string.sig_trust_add), null,
                 new View.OnClickListener() {
                     @Override public void onClick(View v) { openCertPicker(); }
                 }));
         if (mTrustCard != null && mTrustCard.isShowing()) mTrustCard.remeasure();
     }
 
-    /** 一行「标题 +（可选）副标题」；给 onClick 才可点（可点行带系统涟漪）。 */
-    private View trustRow(CharSequence title, CharSequence sub, View.OnClickListener onClick) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.VERTICAL);
-        int pad = Math.round(getResources().getDisplayMetrics().density * 12);
-        row.setPadding(pad, pad, pad, pad);
-        TextView t = new TextView(this);
-        t.setText(title);
-        t.setTextSize(15);
-        t.setTextColor(getResources().getColor(R.color.fg));
-        row.addView(t);
-        if (sub != null) {
-            TextView s = new TextView(this);
-            s.setText(sub);
-            s.setTextSize(12);
-            s.setTextColor(getResources().getColor(R.color.fg_muted));
-            row.addView(s);
-        }
-        if (onClick != null) {
-            row.setOnClickListener(onClick);
-            TypedValue tv = new TypedValue();
-            if (getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true)) {
-                row.setBackgroundResource(tv.resourceId);
+    private void confirmRemoveCert(final String fp) {
+        String found = fp;
+        for (String[] e : SigTrust.custom(this)) {
+            if (fp.equals(e[0]) && e.length > 1 && e[1] != null && !e[1].isEmpty()) {
+                found = e[1];
+                break;
             }
         }
-        return row;
-    }
-
-    private TextView trustText(String text, int colorRes) {
-        TextView v = new TextView(this);
-        v.setText(text);
-        v.setTextSize(12);
-        v.setTextColor(getResources().getColor(colorRes));
-        int pad = Math.round(getResources().getDisplayMetrics().density * 12);
-        v.setPadding(pad, pad, pad, pad);
-        v.setLineSpacing(getResources().getDisplayMetrics().density * 4, 1f);
-        return v;
-    }
-
-    private void confirmRemoveCert(final String fp, final String label) {
         new AlertDialog.Builder(this)
                 .setTitle(R.string.sig_trust_remove_title)
                 // 点名是哪一张（只给短指纹，多张证书时用户分不出来）
-                .setMessage(label + "\n" + PluginTrust.shortFp(fp))
+                .setMessage(found + "\n" + PluginTrust.shortFp(fp))
                 // 破坏性动作放 neutral（最左），不坐正按钮（REF §29 第 28 条）。
-                .setNeutralButton(R.string.sig_trust_remove_yes, new DialogInterface.OnClickListener() {
+                .setNeutralButton(R.string.card_remove, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         SigTrust.remove(SettingsActivity.this, fp);
                         renderSigTrust();

@@ -22976,24 +22976,31 @@ public final class SelfTest {
         L.add("");
         L.add("【更新线路】");
 
-        List<String> auto = Mirrors.downloadCandidates(Mirrors.AUTO);
+        List<String> auto = Mirrors.chainOf(Mirrors.AUTO);
         ok(stat, L, auto.size() == 5
                         && Mirrors.TINYLAKE.equals(auto.get(0))
                         && Mirrors.GHFAST.equals(auto.get(1))
                         && Mirrors.GH_PROXY.equals(auto.get(2))
                         && Mirrors.GH_PROXY_NET.equals(auto.get(3))
-                        && auto.get(4).isEmpty(),
-                "自动 = 四个预设（桌面版顺序）+ 直连最后");
+                        && Mirrors.DIRECT.equals(auto.get(4)),
+                "旧配置「自动」⇒ 四个预设（桌面版顺序）+ 直连");
 
-        List<String> selected = Mirrors.downloadCandidates(Mirrors.GH_PROXY);
+        List<String> selected = Mirrors.chainOf(Mirrors.GH_PROXY);
         ok(stat, L, selected.size() == 5
                         && Mirrors.GH_PROXY.equals(selected.get(0))
-                        && selected.get(4).isEmpty(),
-                "选中线路排第一、其余预设与直连兜底");
+                        && Mirrors.TINYLAKE.equals(selected.get(1))
+                        && Mirrors.GHFAST.equals(selected.get(2))
+                        && Mirrors.GH_PROXY_NET.equals(selected.get(3))
+                        && Mirrors.DIRECT.equals(selected.get(4)),
+                "旧配置选了某个预设 ⇒ 它排第一 + 其余三个预设 + 直连");
 
-        List<String> direct = Mirrors.downloadCandidates(Mirrors.DIRECT);
-        ok(stat, L, direct.size() == 1 && direct.get(0).isEmpty(),
-                "「直连」= 只走直连，不偷偷回镜像");
+        List<String> onlyDirectChain = Mirrors.chainOf(Mirrors.DIRECT);
+        ok(stat, L, onlyDirectChain.size() == 1 && Mirrors.DIRECT.equals(onlyDirectChain.get(0)),
+                "旧配置「直连」⇒ 链里只有直连");
+        List<String> emptyChain = new ArrayList<String>();
+        List<String> fallbackCand = Mirrors.downloadCandidates(emptyChain);
+        ok(stat, L, fallbackCand.size() == 1 && fallbackCand.get(0).isEmpty(),
+                "★空链兜底：候选只有直连（关卡片时会把直连勾上）");
 
         ok(stat, L, Mirrors.TINYLAKE.equals(Mirrors.normalize("gh.tinylake.top")),
                 "只写主机名也能认（补 https / 斜杠）");
@@ -23012,30 +23019,118 @@ public final class SelfTest {
                 "自定义镜像：https 前缀放行；http / 带查询串 / 片段 / 空格 拒绝");
 
         String gh = "https://github.com/x/y/releases/download/v1/a.apk";
-        List<String> customCand = Mirrors.downloadCandidates(custom);
-        ok(stat, L, customCand.size() == 6 && custom.equals(customCand.get(0))
-                        && customCand.get(5).isEmpty(),
-                "自定义镜像排第一、四个预设与直连兜底");
-        List<String> customUrls = Mirrors.assetUrls(gh, custom);
-        ok(stat, L, customUrls.size() == 6 && (custom + gh).equals(customUrls.get(0)),
-                "自定义镜像参与资产拼接");
-        List<String> customTests = Mirrors.testCandidates(custom);
-        ok(stat, L, customTests.size() == 6 && custom.equals(customTests.get(0))
-                        && customTests.get(5).isEmpty(),
-                "测速候选包含自定义镜像");
-        List<String> urls = Mirrors.assetUrls(gh, Mirrors.AUTO);
+        List<String> chain = new ArrayList<String>();
+        chain.add(custom);
+        List<String> chainOnly = Mirrors.downloadCandidates(chain);
+        ok(stat, L, chainOnly.size() == 1 && custom.equals(chainOnly.get(0)),
+                "★只勾一条就只试这一条（直连没勾就不兜底）");
+        List<String> chainWithDirect = new ArrayList<String>(chain);
+        chainWithDirect.add(Mirrors.DIRECT);
+        List<String> chainCand = Mirrors.downloadCandidates(chainWithDirect);
+        ok(stat, L, chainCand.size() == 2 && custom.equals(chainCand.get(0))
+                        && chainCand.get(1).isEmpty(),
+                "★勾了直连 ⇒ 它在链里的位置参与（这里排最后）");
+        List<String> customUrls = Mirrors.assetUrls(gh, chainWithDirect);
+        ok(stat, L, customUrls.size() == 2 && (custom + gh).equals(customUrls.get(0))
+                        && gh.equals(customUrls.get(1)),
+                "自定义镜像参与资产拼接（按链顺序，直连在链里才有原地址）");
+        List<String> customTests = Mirrors.testCandidates(chain);
+        ok(stat, L, customTests.size() == 1 && custom.equals(customTests.get(0)),
+                "测速只测勾上的线路、按勾选顺序");
+
+        // ★ 第 450 轮：勾选排序 —— 清洗 / 勾上的先后 = 序号 / 取消后顺延 / 删镜像时一起出链
+        List<String> rawChain = new ArrayList<String>();
+        rawChain.add(custom);
+        rawChain.add(Mirrors.TINYLAKE);
+        rawChain.add(custom);
+        rawChain.add(Mirrors.AUTO);
+        rawChain.add(Mirrors.DIRECT);
+        List<String> cleanedChain = Mirrors.chain(rawChain);
+        ok(stat, L, cleanedChain.size() == 3 && custom.equals(cleanedChain.get(0))
+                        && Mirrors.TINYLAKE.equals(cleanedChain.get(1))
+                        && Mirrors.DIRECT.equals(cleanedChain.get(2)),
+                "★链的清洗：空串不进链（直连可以进），重复的只留第一次");
+        List<String> first = Mirrors.toggle(new ArrayList<String>(), custom);
+        List<String> second = Mirrors.toggle(first, Mirrors.GHFAST);
+        ok(stat, L, first.size() == 1 && second.size() == 2
+                        && Mirrors.orderOf(second, custom) == 1
+                        && Mirrors.orderOf(second, Mirrors.GHFAST) == 2,
+                "★勾上的先后 = 序号（✓1、✓2）");
+        List<String> secondPlusDirect = Mirrors.toggle(second, Mirrors.DIRECT);
+        ok(stat, L, secondPlusDirect.size() == 3
+                        && Mirrors.orderOf(secondPlusDirect, Mirrors.DIRECT) == 3,
+                "★直连也能勾，勾上排到队尾");
+        List<String> untickFirst = Mirrors.toggle(second, custom);
+        ok(stat, L, untickFirst.size() == 1 && Mirrors.orderOf(untickFirst, Mirrors.GHFAST) == 1
+                        && Mirrors.orderOf(untickFirst, custom) == 0,
+                "★取消一条后，后面的序号顺延");
+        List<String> afterMirrorRemove = Mirrors.chainRemove(second, custom);
+        ok(stat, L, afterMirrorRemove.size() == 1
+                        && Mirrors.GHFAST.equals(afterMirrorRemove.get(0)),
+                "★删掉一条镜像时，链里那条也一起去掉");
+
+        // ★ 第 450 轮：「更新线路」改成逐行选（与「信任的证书」同构）—— 行说明与结果格式串
+        //   实取 / 实拼一次（RES-02 只比占位符序号，参数类型错了只在运行期炸）。
+        ok(stat, L, !Trans.get(ctx, R.string.update_line_custom_why).isEmpty()
+                        && !Trans.get(ctx, R.string.update_line_test_why).isEmpty()
+                        && !Trans.get(ctx, R.string.update_line_cancel_test).isEmpty()
+                        && !Trans.get(ctx, R.string.update_line_fastest).isEmpty()
+                        && !Trans.get(ctx, R.string.update_line_dup).isEmpty()
+                        && !Trans.get(ctx, R.string.update_line_remove_title).isEmpty()
+                        && !Trans.get(ctx, R.string.update_line_chain_none).isEmpty()
+                        && !Trans.get(ctx, R.string.update_line_no_chain).isEmpty()
+                        && !Trans.get(ctx, R.string.card_builtin).isEmpty()
+                        && !Trans.get(ctx, R.string.card_custom).isEmpty()
+                        && !Trans.get(ctx, R.string.card_remove).isEmpty(),
+                "★更新线路卡：每行都有说明 / 「取消测速」「最快」「移除」（空串会让那行只剩标题）");
+        String lineTime = String.format(Trans.get(ctx, R.string.update_line_tested_fmt), "1.2 s");
+        ok(stat, L, lineTime.contains("1.2 s") && !lineTime.contains("%1$s"),
+                "★测速结果行实拼一次（占位符真能填进去）—— 实得「" + lineTime + "」");
+        String chainCount = String.format(Trans.get(ctx, R.string.update_line_chain_n_fmt), 3);
+        ok(stat, L, chainCount.contains("3") && !chainCount.contains("%1$d"),
+                "★「依次试 N 条」实拼一次（设置页副标题用）—— 实得「" + chainCount + "」");
+
+        // ★ 第 450 轮：镜像表（内置 + 用户新增，与「信任的证书」同一套结构）——
+        //   只留合法自定义、去重、旧单前缀补进表、加得进删得掉、测速覆盖表里每一条。
+        List<String> rawTable = new ArrayList<String>();
+        rawTable.add(custom);
+        rawTable.add(custom);
+        rawTable.add(Mirrors.TINYLAKE);
+        rawTable.add(Mirrors.DIRECT);
+        rawTable.add(Mirrors.AUTO);
+        rawTable.add("http://mirror.example.com/");
+        rawTable.add("https://second.example.com/");
+        List<String> table = Mirrors.customs(rawTable);
+        ok(stat, L, table.size() == 2 && custom.equals(table.get(0))
+                        && "https://second.example.com/".equals(table.get(1)),
+                "★镜像表：只留合法自定义（内置 / 自动 / 直连 / 坏地址都不进表），重复的只留一条");
+        List<String> merged = Mirrors.withSelected(table, "https://legacy.example.com/");
+        ok(stat, L, merged.size() == 3
+                        && "https://legacy.example.com/".equals(merged.get(2)),
+                "★升级不丢：旧版本只存一个自定义前缀，读表时补进来");
+        ok(stat, L, Mirrors.withSelected(table, Mirrors.TINYLAKE).size() == 2,
+                "当前用的是内置行时，不往表里塞东西");
+        ok(stat, L, Mirrors.addCustom(table, "https://legacy.example.com/").size() == 3
+                        && Mirrors.addCustom(table, custom).size() == 2
+                        && Mirrors.addCustom(table, Mirrors.GHFAST).size() == 2,
+                "★加进表：新前缀能进；重复的 / 内置的不进");
+        ok(stat, L, Mirrors.removeCustom(table, custom).size() == 1
+                        && Mirrors.removeCustom(table, Mirrors.TINYLAKE).size() == 2,
+                "★从表里删：自定义能删；内置删不动（表里本来就没有）");
+        List<String> urls = Mirrors.assetUrls(gh, Mirrors.chainOf(Mirrors.AUTO));
         ok(stat, L, urls.size() == 5
                         && (Mirrors.TINYLAKE + gh).equals(urls.get(0))
                         && gh.equals(urls.get(4)),
                 "GitHub 资产 = 四个镜像前缀 + 原地址");
-        List<String> directUrls = Mirrors.assetUrls(gh, Mirrors.DIRECT);
+        List<String> directUrls = Mirrors.assetUrls(gh, new ArrayList<String>());
         ok(stat, L, directUrls.size() == 1 && gh.equals(directUrls.get(0)),
-                "直连模式不拼前缀");
-        List<String> loop = Mirrors.assetUrls("http://127.0.0.1:8080/x.json", Mirrors.AUTO);
+                "空链 = 只拼原地址（直连）");
+        List<String> loop = Mirrors.assetUrls("http://127.0.0.1:8080/x.json",
+                Mirrors.chainOf(Mirrors.AUTO));
         ok(stat, L, loop.size() == 1 && loop.get(0).startsWith("http://127.0.0.1:"),
                 "本地回环不拼前缀");
         String already = Mirrors.TINYLAKE + gh;
-        List<String> prefixed = Mirrors.assetUrls(already, Mirrors.AUTO);
+        List<String> prefixed = Mirrors.assetUrls(already, Mirrors.chainOf(Mirrors.AUTO));
         ok(stat, L, prefixed.size() == 1 && already.equals(prefixed.get(0)),
                 "已经带前缀的地址不二次拼接");
 

@@ -530,7 +530,7 @@ final class PluginUpdates {
      * 插件清单只有几百字节，别让一个死站点把整次检查拖住。
      */
     private static String fetch(String url, String[] err) {
-        List<String> urls = Mirrors.assetUrls(url, Config.get().updateMirror());
+        List<String> urls = Mirrors.assetUrls(url, Config.get().updateChain());
         long started = System.currentTimeMillis();
         String last = "no candidate";
         for (String u : urls) {
@@ -551,7 +551,7 @@ final class PluginUpdates {
     }
 
     private static UpdateDownload.Result download(Context ctx, String id, PluginUpdateManifest m) {
-        List<String> urls = Mirrors.assetUrls(m.url, Config.get().updateMirror());
+        List<String> urls = Mirrors.assetUrls(m.url, Config.get().updateChain());
         String key = id + "-" + PluginUpdateManifest.sha8(m.sha256);
         return UpdateDownload.run(urls, downloadDir(ctx), key, m.size, m.sha256, null, true);
     }

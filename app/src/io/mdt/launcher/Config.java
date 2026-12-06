@@ -199,16 +199,37 @@ public final class Config {
     private static final String K_SIG_TRUST = "sig_trust";
 
     /**
-     * 第 336 轮：**更新线路**（下载启动器 APK 时先试哪个镜像）。
+     * 第 336 轮：**更新线路（旧键，第 450 轮起只做迁移来源）**。
      *
      * <p>取值：空串 = 自动（四个预设 → 直连）；{@code "direct"} = 只走直连；
-     * 四个预设之一 = 它排第一、其余兜底；**用户自定义的 https 前缀**（v43）同样排第一、其余兜底。
+     * 四个预设之一 / 用户自定义的 https 前缀 = 它排第一、其余兜底。
      * 认不出来的值一律退回自动并 WARNING 点名键名 —— 打错的地址绝不能被拼进下载 URL。
+     *
+     * <p>★ 第 450 轮改成"勾选链"（{@link #K_UPDATE_CHAIN}）后，这个键**不再写**，
+     * 只由 {@link #updateChain()} 在 `update_chain` 缺键时读一次做迁移。
      *
      * <p>★ 它只影响**资产下载**（`update.json` / APK）；版本列表仍然直连
      * `api.github.com`，不参加镜像轮换（API 很少被墙，60/h 是自己 IP 的额度）。
      */
     private static final String K_UPDATE_MIRROR = "update_mirror";
+
+    /**
+     * 第 450 轮：**用户自己新增的镜像**（字符串数组，每项是一个 https 前缀）。
+     *
+     * <p>与 {@link #K_UPDATE_CHAIN} 分工：这个键是**表**（可增可删），那个键是"按什么顺序试"。
+     * 四个预设 / 直连都是内置行，写死在 {@link Mirrors} 里、不进这个键 ——
+     * 这样"误删内置"在结构上就不可能。旧版本里只存过一个自定义前缀（`update_mirror`），
+     * 迁移时由 {@link Mirrors#withSelected} 补进表里，升级不丢。
+     */
+    private static final String K_UPDATE_MIRRORS = "update_mirrors";
+
+    /**
+     * 第 450 轮：**下载链**（有序数组，勾选顺序 = 尝试顺序；`direct` 也可以在里面）。
+     *
+     * <p>值 = 线路前缀数组。它取代了 {@link #K_UPDATE_MIRROR} 的"单选"语义：旧键只留作
+     * 一次性迁移来源（{@link Mirrors#chainOf}），之后不再写。</p>
+     */
+    private static final String K_UPDATE_CHAIN = "update_chain";
 
     /**
      * 第 338 轮：**插件自动更新**开关（默认开，见 {@link #DEF_PLUGIN_UPDATE}）。
@@ -711,9 +732,68 @@ public final class Config {
         return Mirrors.AUTO;
     }
 
-    public synchronized void setUpdateMirror(String prefix) {
-        String n = Mirrors.normalize(prefix);
-        put(K_UPDATE_MIRROR, n == null ? Mirrors.AUTO : n);
+    /**
+     * 第 450 轮：用户新增的镜像表（见 {@link #K_UPDATE_MIRRORS}）。
+     *
+     * <p>读侧照旧"坏值不炸"：不是数组 / 元素不是字符串 / 地址不合法 / 与预设重复 ——
+     * 全部由 {@link Mirrors#customs} 滤掉，只返回能直接拼进下载 URL 的那几条。
+     */
+    public synchronized List<String> updateMirrors() {
+        Object v = mRoot.opt(K_UPDATE_MIRRORS);
+        if (v instanceof JSONArray) {
+            JSONArray a = (JSONArray) v;
+            List<String> raw = new ArrayList<>();
+            for (int i = 0; i < a.length(); i++) {
+                Object o = a.opt(i);
+                if (o instanceof String) raw.add((String) o);
+            }
+            return Mirrors.customs(raw);
+        }
+        if (v != null) {
+            Log.w(TAG, "config key '" + K_UPDATE_MIRRORS + "' is not a list (" + v + "), ignoring");
+        }
+        return new ArrayList<>();
+    }
+
+    public synchronized void setUpdateMirrors(List<String> list) {
+        JSONArray a = new JSONArray();
+        for (String s : Mirrors.customs(list)) a.put(s);
+        put(K_UPDATE_MIRRORS, a);
+        save();
+    }
+
+    /**
+     * 第 450 轮：**下载链**（`update_chain`，有序数组，勾选顺序 = 尝试顺序；`direct` 也可以在里面）。
+     *
+     * <p>还没有这个键 ⇒ 从旧的 {@link #K_UPDATE_MIRROR} 推导一次（{@link Mirrors#chainOf}），
+     * 读侧**不写盘**：真正落盘发生在打开「更新线路」卡时（{@link #hasUpdateChain()} 为 false 才写），
+     * 这样只读路径（下载 / 设置页副标题）不会改配置，迁移也只会发生一次。
+     */
+    public synchronized List<String> updateChain() {
+        Object v = mRoot.opt(K_UPDATE_CHAIN);
+        if (v instanceof JSONArray) {
+            JSONArray a = (JSONArray) v;
+            List<String> raw = new ArrayList<>();
+            for (int i = 0; i < a.length(); i++) {
+                Object o = a.opt(i);
+                if (o instanceof String) raw.add((String) o);
+            }
+            return Mirrors.chain(raw);
+        }
+        if (v != null) {
+            Log.w(TAG, "config key '" + K_UPDATE_CHAIN + "' is not a list (" + v + "), ignoring");
+        }
+        return Mirrors.chainOf(updateMirror());
+    }
+
+    public synchronized boolean hasUpdateChain() {
+        return mRoot.has(K_UPDATE_CHAIN);
+    }
+
+    public synchronized void setUpdateChain(List<String> chain) {
+        JSONArray a = new JSONArray();
+        for (String s : Mirrors.chain(chain)) a.put(s);
+        put(K_UPDATE_CHAIN, a);
         save();
     }
 

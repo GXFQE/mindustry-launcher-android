@@ -215,7 +215,7 @@ final class UpdateUi {
             err[0] = "manifest has no url";
             return null;
         }
-        List<String> urls = Mirrors.assetUrls(url, Config.get().updateMirror());
+        List<String> urls = Mirrors.assetUrls(url, Config.get().updateChain());
         String last = "manifest fetch failed";
         long started = System.currentTimeMillis();
         for (String u : urls) {
@@ -340,7 +340,7 @@ final class UpdateUi {
             @Override public void run() {
                 // 第 336 轮：按「选中线路 → 其余预设 → 直连」的顺序试；
                 // 正常路径不测速（测速只在设置页手动触发）。
-                final List<String> urls = Mirrors.assetUrls(m.url, Config.get().updateMirror());
+                final List<String> urls = Mirrors.assetUrls(m.url, Config.get().updateChain());
                 final UpdateDownload.Result r = UpdateDownload.run(
                         urls, UpdateFetcher.dir(a), m.versionCode, m.size, m.sha256,
                         new UpdateClient.Progress() {

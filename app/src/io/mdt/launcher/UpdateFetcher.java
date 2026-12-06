@@ -80,7 +80,7 @@ final class UpdateFetcher {
         }
 
         UpdateDownload.Result d = UpdateDownload.run(
-                Mirrors.assetUrls(m.url, Config.get().updateMirror()),
+                Mirrors.assetUrls(m.url, Config.get().updateChain()),
                 dir(ctx), m.versionCode, m.size, m.sha256, null, true);
         if (d == null || !d.status.ok()) {
             String step = d == null ? S_IO : d.status.name().toLowerCase(java.util.Locale.US);

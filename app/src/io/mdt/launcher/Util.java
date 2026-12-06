@@ -216,6 +216,59 @@ public final class Util {
         return (android.widget.Switch) row.findViewById(R.id.act_switch);
     }
 
+    /**
+     * 卡片正文里的一行「标题 +（可选）副标题」；给了 {@code onClick} 才可点（可点行带系统涟漪）。
+     *
+     * <p>「信任的证书」与「更新线路」两张卡共用这一份尺寸 —— 别再各抄一遍，
+     * 抄出来的两份迟早一个 15 sp 一个 14 sp。</p>
+     */
+    public static android.view.View cardRow(android.content.Context c, CharSequence title,
+                                            CharSequence sub,
+                                            final android.view.View.OnClickListener onClick) {
+        android.widget.LinearLayout row = new android.widget.LinearLayout(c);
+        row.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int pad = dp(c, 12);
+        row.setPadding(pad, pad, pad, pad);
+        android.widget.TextView t = new android.widget.TextView(c);
+        t.setText(title);
+        t.setTextSize(15);
+        t.setTextColor(c.getResources().getColor(R.color.fg));
+        row.addView(t);
+        if (sub != null && sub.length() > 0) {
+            android.widget.TextView s = new android.widget.TextView(c);
+            s.setText(sub);
+            s.setTextSize(12);
+            s.setTextColor(c.getResources().getColor(R.color.fg_muted));
+            row.addView(s);
+        }
+        if (onClick != null) {
+            row.setOnClickListener(onClick);
+            android.util.TypedValue tv = new android.util.TypedValue();
+            if (c.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true)) {
+                row.setBackgroundResource(tv.resourceId);
+            }
+        }
+        return row;
+    }
+
+    /** 卡片正文里的一段灰字说明（卡片开头那几句；与 {@link #cardRow} 同一套边距）。 */
+    public static android.widget.TextView cardNote(android.content.Context c, CharSequence text) {
+        android.widget.TextView v = new android.widget.TextView(c);
+        v.setText(text);
+        v.setTextSize(12);
+        v.setTextColor(c.getResources().getColor(R.color.fg_muted));
+        int pad = dp(c, 12);
+        v.setPadding(pad, pad, pad, pad);
+        v.setLineSpacing(dp(c, 4), 1f);
+        return v;
+    }
+
+    /** dp → px（卡片正文那些行是代码里搭的，没有 resource 可量）。 */
+    private static int dp(android.content.Context c, int v) {
+        return Math.round(android.util.TypedValue.applyDimension(
+                android.util.TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics()));
+    }
+
     /** 设置页下拉行的候选：{@code labels} 与 {@code checked}（-1 = 没有选中项）。 */
     public static final class DropdownSpec {
         public final CharSequence[] labels;

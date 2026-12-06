@@ -324,7 +324,7 @@ final class PluginNet {
         if (!dir.isDirectory() && !dir.mkdirs()) throw new Fail("io");
         List<String> urls;
         try {
-            urls = Mirrors.assetUrls(u, Config.get().updateMirror());
+            urls = Mirrors.assetUrls(u, Config.get().updateChain());
         } catch (Throwable ignored) {
             urls = null;
         }
@@ -463,7 +463,7 @@ final class PluginNet {
         String name = safeFileName(u);
         List<String> urls = new ArrayList<String>();
         try {
-            urls = Mirrors.assetUrls(u, Config.get().updateMirror());
+            urls = Mirrors.assetUrls(u, Config.get().updateChain());
         } catch (Throwable ignored) {
             // 配置读不出来 ⇒ 直连（不因为一个设置项读失败就整个下载不可用）
         }
