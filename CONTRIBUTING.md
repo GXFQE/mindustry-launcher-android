@@ -272,7 +272,7 @@ hand-copied tables are not accepted.
 
 ### 4.6 Conflicts with the project's boundaries
 
-These directions are out of scope (the README has the full list): repacking, re-signing or
+These directions are out of scope (this section is the authoritative list): repacking, re-signing or
 renaming the game before loading it, or bundling and distributing the game itself; modifying or
 re-signing the game APK the user imported; downloading game content inside the app (maps,
 blueprints, mods, forums and so on); publishing on Google Play; claiming a plug-in sandbox that
@@ -481,8 +481,7 @@ MindustryX / other fork); reproduction steps, expected result and actual result;
 crash reports (**redacted first**: remove paths, accounts, device identifiers); and whether any
 plug-ins or patches are installed, plus any settings you changed (these are often the cause).
 
-For feature requests, read the README's “not planned” list first and explain the use case, not
-just “I want this feature”.
+For feature requests, read section 4.6 first and explain the use case, not just “I want this feature”.
 
 ---
 
@@ -539,8 +538,7 @@ requirements, so acceptance is not guaranteed.
 
 **Q: Why was my PR not merged?**
 A: Compare it with section 4. The most common reasons are: it cannot be verified, it should be a
-plug-in, the size or dependency cost is too high, or it conflicts with something in the README's
-“not planned” list.
+plug-in, the size or dependency cost is too high, or it conflicts with section 4.6.
 
 **Q: I do not write code. What can I contribute?**
 A: Translations, documentation, reproduction steps, real-device test reports and plug-in feedback

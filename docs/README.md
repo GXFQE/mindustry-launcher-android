@@ -22,7 +22,7 @@
 | [`RELEASING.md`](RELEASING.md) | 版本号规则、发版前清单、发布说明写法规矩 | 现行 |
 | [`PLUGIN-API.md`](PLUGIN-API.md)（门户）+ [`plugin-api/`](plugin-api/)（9 个分片） | 插件接口契约：接口版本、`plugin.json`、三种落点、逐版记录 | 现行 |
 | [`glossary.md`](glossary.md) | 术语表：用户可见词 / 内部词 / 缩写 | 现行 |
-| [`REFERENCES.md`](REFERENCES.md) | 外部参考（游戏与加载器源码入口、工具链出处） | 现行 |
+| [`REFERENCES.md`](REFERENCES.md) | 外部参考的收录标准、与 Credits 的分工、加新条目的判据（不列清单） | 现行 |
 | [`flows/`](flows/) + [`FLOWS.md`](../FLOWS.md) | **怎么动手**：一个功能一片（F 编号），改动面 → 步骤 → 验收 → 坑 | 现行（索引在仓库根） |
 | [`backlog/`](backlog/) + [`BACKLOG.md`](../BACKLOG.md) | 功能池：是什么 / 为什么 / 已核实了什么 | 现行（索引在仓库根） |
 | [`plans/`](plans/) | 设计与可行性：已定未做、实验记录、路线选择 | 每篇首行标 `状态：`（`已实现（→ docs/flows/）` / `进行中` / `设计稿` / `研究稿` / `待做`）；不再动的移进 [`plans/archive/`](plans/archive/) |
