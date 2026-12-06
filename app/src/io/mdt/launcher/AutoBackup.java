@@ -74,6 +74,8 @@ final class AutoBackup {
     static final String SKIP_OFF = "跳过：自动备份已关";
     static final String SKIP_NO_CHECKPOINT = "跳过：没有检查点";
     static final String SKIP_THRESHOLD = "跳过：不够门槛";
+    /** 太年轻的会话先不结算：`:game` 可能还在准备（占位/检查点都没落）。 */
+    private static final long YOUNG_MS = 60000L;
 
     private AutoBackup() {}
 
@@ -154,6 +156,7 @@ final class AutoBackup {
         // ⚠️ 有账的一律不动 —— settle 还要拿它算这一局。
         SessionTime.sweepOrphans(act, all);
         if (all.isEmpty()) return;
+        final long now = System.currentTimeMillis();
         final boolean gameAlive = Data.gameAlive(act);
         final boolean registryEmpty = Instances.live(act).isEmpty();
         for (Config.Session s : all) {
@@ -161,6 +164,9 @@ final class AutoBackup {
                 Config.get().sessionClear(s == null ? "" : s.slot);   // 坏账清掉，别每次重判
                 continue;
             }
+            // ★ 2026-12-06：刚写下的账可能还在启动途中（占位/检查点都没落，见下一行注释）——
+            //   立刻结算会把账清成"没有检查点"，这一局就再也不备份了。先放一轮，下次再算。
+            if (now - s.at < YOUNG_MS) continue;
             if (stillRunning(act, s.slot, gameAlive, registryEmpty)) continue;
             // ★ 2026-11-24（第 425 轮）：归档槽不结算 —— 它已经被清空了，这时再造一份
             //   普通备份只会得到"空槽的快照"，还会占掉备份名额。账照样清掉（别每次重判）。

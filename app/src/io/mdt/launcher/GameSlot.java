@@ -155,6 +155,13 @@ public class GameSlot extends BaseActivity {
                     Trans.get(this, R.string.slot_archived_launch_msg), null);
             return;
         }
+        // ★ 2026-12-06：这里先按"规范化后的槽"发布实例 —— 门禁的 10 s 兜底只有
+        //   `Instances.reserve`（UI 侧登记），而准备段（补丁 sha256 / 远古槽交接）可能超过 10 s；
+        //   启动器一旦被提到前台，`sweepReservations` 会把占位当"起不来的"扫掉 ⇒ 门禁盲区。
+        //   `prepareSlot` 之后会用真正落地的槽再发布一次（覆盖同一个 pid 文件）。
+        mVkey = vkey;
+        mLaunchSlot = provSlot;
+        Instances.publish(this, vkey, provSlot);
         final String provKey = Versions.instanceKey(vkey, provSlot);
         Patches.Resolved patchRes = Patches.resolve(this, target, provKey);
         boolean legacy = needsLegacySlot(target, vkey, it, patchRes);
@@ -199,6 +206,8 @@ public class GameSlot extends BaseActivity {
 
         // ★ 2026-11-12（第 359 轮）：登记"这个实例正在跑"（多开前置，见 Instances）。
         //   时机：槽/版本都定下来之后、注入与拉起游戏之前 —— 门禁从这一刻起就按它拒写。
+        //   ★ 2026-12-06：前面已按 `provSlot` 发布过一次（防 10 s 清扫扫掉占位），这里用
+        //   `prepareSlot` 真正落地的槽**重发一次**（同一个 pid 文件，覆盖成最终值）。
         //   ⚠️ 退出时没有可靠回调（游戏 System.exit / SIGKILL 都没有）⇒ 读侧靠 pid 存活校验，
         //      这里只负责"报名"，不负责"销号"（启动失败那条路在 fail() 里销）。
         Instances.publish(this, vkey, launchSlot);

@@ -662,6 +662,13 @@ public class LogActivity extends BaseActivity {
      *    mCrashes 已是「新 -> 旧」序，所以取尾部 over 个即可。
      */
     private void doClean(int over) {
+        // ★ 2026-12-06：删的是**当前槽**的崩溃报告（`crashes/` 算槽内容，备份会打包它）——
+        //   和别的槽写一样过写门禁：游戏在跑时先别动，免得和"正在写报告 / 正在备份"撞车。
+        if (WriteGate.blockedSlot(this, Data.currentSlot(this))) {
+            Toast.makeText(this, Trans.get(this, R.string.slot_err_game_running),
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
         int failed = 0;
         for (int i = mCrashes.size() - over; i < mCrashes.size(); i++) {
             if (i < 0) continue;

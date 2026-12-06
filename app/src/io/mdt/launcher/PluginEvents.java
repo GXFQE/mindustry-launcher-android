@@ -431,8 +431,7 @@ final class PluginEvents {
             // started 不知道（0）⇒ **不判崩溃**：`pick` 的 sinceMs=0 等于"任何报告都算"，
             // 那会把一份老报告栽到这一局头上。宁可给更保守的 `unclean`。
             if (Boolean.TRUE.equals(lid) && started > 0) {
-                File dir = CrashAlert.crashesDir(ctx, slot);
-                crashAfter = CrashAlert.pick(dir, "", started) != null;
+                crashAfter = hasGameCrashSince(ctx, slot, started);
             }
             long failedAt = readLaunchFailedAt(ctx, slot);
             String v = exitOutcome(failedAt, started, lid, crashAfter, trustClean);
@@ -440,6 +439,24 @@ final class PluginEvents {
         } catch (Throwable t) {
             Log.w("MDTPlugin", "exit outcome failed: " + t);
         }
+    }
+
+    /**
+     * 槽里比 {@code since} 新的**游戏**崩溃报告。
+     * ⚠️ 必须排除 `crash_*_launcher.txt`（启动器主进程自己的报告，和游戏共用一个目录，
+     * 见 `Crash.write`）—— 拿它判"游戏崩过"会把启动器的崩溃栽到游戏头上。
+     */
+    private static boolean hasGameCrashSince(Context ctx, String slot, long since) {
+        File dir = CrashAlert.crashesDir(ctx, slot);
+        File[] fs = dir == null || !dir.isDirectory() ? null : dir.listFiles();
+        if (fs == null) return false;
+        for (File f : fs) {
+            if (f == null || !f.isFile()) continue;
+            String n = f.getName();
+            if (!n.startsWith("crash_") || !n.endsWith(".txt") || n.contains("_launcher")) continue;
+            if (CrashAlert.reportMs(n) >= since) return true;
+        }
+        return false;
     }
 
     /**

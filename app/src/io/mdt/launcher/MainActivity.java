@@ -502,11 +502,8 @@ public class MainActivity extends BaseActivity {
         //   publish 成功的占位在 publish 那一刻就清了，不会走到这里。
         Instances.sweepReservations(this);
         rescan();
-        // F5：回到启动器就结算一次自动备份（内部自己判 :game 是否已退出、这局够不够久）。
-        // 放这里而不是放游戏进程：它就是"用户回到启动器"这一刻，天然覆盖
-        // 「游戏退出→回启动器」与「划掉游戏→以后再开启动器」两条路径。
-        // ⚠️ 必须在 reload 之后 —— 结算要读 session / backup_policy，拿旧值会误判。
-        AutoBackup.settle(this);
+        // F5：自动备份结算已挪到 `BaseActivity.onStart`（2026-12-06）—— 分任务后"回到启动器"
+        // 可能落在槽页/设置页，挂在这一个页面的 onResume 会漏结算。
         // ★ F23「崩了马上说一声」（2026-10-08 用户点单）：游戏崩了要**当场**知道，
         //   而不是等用户自己想到去翻「运行日志」。
         //   ① start = 常驻监视（游戏还在前台时靠 Toast，系统浮层看得见）；

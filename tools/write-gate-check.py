@@ -46,6 +46,7 @@ ENTRIES = [
     ("Importer.java", "importApk0", "game package import"),
     ("Importer.java", "trashVersion", "game version delete"),
     ("Importer.java", "restoreVersion", "game version restore"),
+    ("LogActivity.java", "doClean", "crash log cleanup"),
     ("MapFiles.java", "importMap", "map import"),
     ("MapFiles.java", "commitSaveAsMap", "save-as-map"),
     ("MapFiles.java", "deleteToTrash", "map delete"),

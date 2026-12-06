@@ -210,6 +210,13 @@ public abstract class BaseActivity extends Activity {
         // ★ v22：插件事件（boot / app-foreground），以及"游戏这一程结束了"的判定
         //   （正常返回 / 启动器被杀后的补报，判据都在 PluginEvents 里）。
         PluginEvents.onForeground(this);
+        // ★ 2026-12-06：自动备份结算挂在这里（不是 MainActivity.onResume）—— 分任务后
+        //   "回到启动器"可能直接落在槽页/设置页，只有任意页面 onStart 才算真回来了。
+        //   settle 自己判"这一局还在不在跑 / 够不够门槛"，空账时只做一次目录清扫。
+        //   ⚠️ **只在主进程结算**：`GameSlot` 也继承本类、跑在 `:game` 里 —— 结算会写 config /
+        //   删 `.time` / 起备份线程，绝不能让游戏进程替启动器做。进程名拿不准就不结算。
+        String proc = Util.processName();
+        if (proc != null && proc.equals(getPackageName())) AutoBackup.settle(this);
     }
 
     @Override
