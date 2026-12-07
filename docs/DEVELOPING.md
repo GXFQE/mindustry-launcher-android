@@ -272,8 +272,7 @@ main_continue_fmt=继续上次 · %1$s
 
 🔴 **两个坑（都进 `ref/29` 了）**：① `parse()` 里取提示文案会调 `Trans.get` ⇒ 重入
 `maybeReload`（此时 `sLoadedLen` 还没更新）⇒ **无限递归**，用 `sLoading` 挡；
-② `.properties` 带 **BOM** 时第一个键名变 `\ufeff<key>` ⇒ `used=0`（Windows PowerShell 5.1 的
-`Set-Content -Encoding utf8` 就会写 BOM；**7.7 已不写**，2026-12-07 实测，但文件仍不能带 BOM）。
+② `.properties` 带 **BOM** 时第一个键名变 `\ufeff<key>` ⇒ `used=0`（写文件时显式选无 BOM 的写法）。
 
 #### 导出模板（给译者）
 
