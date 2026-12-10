@@ -2137,10 +2137,10 @@
          勾选条目 → 选目标槽 → 确认 → 后台复制 → 结果。方向统一为「当前槽 → 另一个槽」；
          目标槽有同名条目一律**跳过**（要替换走导入）。判据在 `SlotCopy` 一处。 -->
     <string name="copy_act_title">复制到其他槽…</string>
-    <string name="copy_row_sub_mods">把本槽的模组复制到另一个槽（同名跳过）</string>
-    <string name="copy_row_sub_saves">把本槽的存档复制到另一个槽（同名跳过）</string>
-    <string name="copy_row_sub_maps">把本槽的地图复制到另一个槽（同名跳过）</string>
-    <string name="copy_row_sub_bps">把本槽的蓝图复制到另一个槽（同名跳过）</string>
+    <string name="copy_row_sub_mods">把本槽的模组复制到另一个槽</string>
+    <string name="copy_row_sub_saves">把本槽的存档复制到另一个槽</string>
+    <string name="copy_row_sub_maps">把本槽的地图复制到另一个槽</string>
+    <string name="copy_row_sub_bps">把本槽的蓝图复制到另一个槽</string>
     <string name="copy_no_items">这个槽没有可复制的内容</string>
     <string name="copy_pick_head_fmt">共 %1$d 份，勾选要复制的</string>
     <string name="copy_btn_fmt">复制（%1$d 份）</string>
@@ -2156,8 +2156,20 @@
     <string name="copy_hint_fmt">这些内容已经在槽「%1$s」里，切过去就能看到。</string>
     <string name="copy_blocked_running">目标槽的游戏正在运行，先退出再复制。</string>
     <string name="copy_blocked_no_src">这个槽没有这一类内容。</string>
-    <string name="copy_blocked_nothing">勾选的条目在目标槽里都有同名，没有需要复制的。</string>
+    <string name="copy_blocked_nothing">这一批没有需要复制的条目。</string>
     <string name="copy_blocked_invalid">这个选择无效。</string>
+
+    <!-- 第 453 轮：跨槽复制的三档（与整槽写入同一套 SlotWrite 语义，文案按"条目"说） -->
+    <string name="copy_mode_title">目标槽已有同名的怎么办？</string>
+    <string name="copy_mode_update_hint">同名的用源那份覆盖，旧件先挪进中转站；目标里多出来的原样留着。</string>
+    <string name="copy_mode_keep_hint">同名的保留目标那份，只补目标缺的。</string>
+    <string name="copy_mode_replace_hint">目标槽这一类的条目全部先挪进中转站，再写这一批。</string>
+    <string name="copy_mode_next">选槽…</string>
+    <string name="copy_confirm_update_fmt">复制 %1$d 份（共 %2$s）；其中 %3$d 份会替换目标里同名的，旧的进中转站。</string>
+    <string name="copy_confirm_replace_fmt">复制 %1$d 份（共 %2$s）；目标槽这一类原有 %3$d 份，会先移进中转站。</string>
+    <string name="pack_report_replaced_n_fmt">其中 %1$d 份替换了原有的（旧的已进中转站）。</string>
+    <string name="pack_report_removed_n_fmt">目标原有 %1$d 份已移进中转站。</string>
+    <string name="mods_err_stash_failed_fmt">旧的那份挪不进中转站：%1$s</string>
 
     <!--
       ══ F21 地图资源统计 ═════════════════════════════════════════════════════

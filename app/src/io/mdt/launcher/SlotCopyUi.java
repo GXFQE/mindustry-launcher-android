@@ -1,13 +1,14 @@
 package io.mdt.launcher;
 
 import android.app.Activity;
+import android.view.View;
 import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 跨槽复制的界面流程：**勾选条目 → 选目标槽 → 确认 → 后台复制 → 结果**。
+ * 跨槽复制的界面流程：**勾选条目 → 选合并方式 → 选目标槽 → 确认 → 后台复制 → 结果**。
  *
  * <p>四个内容页（模组 / 存档 / 地图 / 蓝图）共用这一个流程；它们只负责给自己那一行
  * 接上 {@link #open}。判据全在 {@link SlotCopy} —— 这里不做任何"能不能复制"的判断。
@@ -45,33 +46,61 @@ final class SlotCopyUi {
                         for (Integer i : indexes) {
                             if (i != null && i >= 0 && i < all.size()) picked.add(all.get(i));
                         }
-                        pickTarget(a, card, fromSlot, kind, picked);
+                        modeStep(a, card, fromSlot, kind, picked);
                     }
                 });
+    }
+
+    /**
+     * 选合并方式（三种，与整槽写入**同一套** {@link SlotWrite} 语义、同一个选择器）。
+     *
+     * <p>复制没有"动手前自动备份"那一步 ⇒ `SlotModes` 把那条提示整行 GONE（中转站本身就是退路）。
+     */
+    static void modeStep(final Activity a, final CardStack card, final String fromSlot,
+                         final int kind, final List<SlotCopy.Item> picked) {
+        View form = a.getLayoutInflater().inflate(R.layout.dialog_slot_mode, null);
+        final SlotModes modes = SlotModes.bind(a, form, SlotModes.CTX_COPY);
+        card.push(Trans.get(a, R.string.copy_act_title), CardStack.wrap(a, form), card.back(),
+                new CardStack.Btn(Trans.get(a, R.string.copy_mode_next), new Runnable() {
+                    @Override public void run() {
+                        pickTarget(a, card, fromSlot, kind, picked,
+                                modes == null ? SlotWrite.UPDATE : modes.mode());
+                    }
+                }));
     }
 
     /** 选目标槽（源槽从候选里排除；归档槽不出现 —— 往里写没有意义） */
     static void pickTarget(final Activity a, final CardStack card, final String fromSlot,
-                           final int kind, final List<SlotCopy.Item> picked) {
+                           final int kind, final List<SlotCopy.Item> picked, final int mode) {
         SlotOps.pickSlot(card, a, R.string.copy_pick_slot_title, null, true, fromSlot,
                 new SlotOps.SlotPick2() {
                     @Override public void onPicked(CardStack stack, String toSlot) {
-                        confirm(a, stack, fromSlot, toSlot, kind, picked);
+                        confirm(a, stack, fromSlot, toSlot, kind, picked, mode);
                     }
                 });
     }
 
-    /** 确认页：摊开"多少份 / 多少字节 / 目标槽已有同名的几份会被跳过" */
+    /** 确认页：摊开"多少份 / 多少字节 / 撞名的那几份会怎么处理（按模式换一句）" */
     static void confirm(final Activity a, final CardStack card, final String fromSlot,
-                        final String toSlot, final int kind, final List<SlotCopy.Item> picked) {
-        final SlotCopy.Plan plan = SlotCopy.plan(a, fromSlot, toSlot, kind, picked);
+                        final String toSlot, final int kind, final List<SlotCopy.Item> picked,
+                        final int mode) {
+        final SlotCopy.Plan plan = SlotCopy.plan(a, fromSlot, toSlot, kind, picked, mode);
         if (plan.blocked != null) {
             card.push(Trans.get(a, R.string.copy_confirm_title_fmt, toSlot),
                     CardStack.text(a, SlotCopy.blockedText(a, plan.blocked)), card.back());
             return;
         }
-        String msg = Trans.get(a, R.string.copy_confirm_msg_fmt,
-                plan.count(), Util.formatSize(plan.bytes), plan.skip.size());
+        String msg;
+        if (plan.mode == SlotWrite.REPLACE) {
+            msg = Trans.get(a, R.string.copy_confirm_replace_fmt,
+                    plan.count(), Util.formatSize(plan.bytes), plan.evict.size());
+        } else if (plan.mode == SlotWrite.KEEP_OLD) {
+            msg = Trans.get(a, R.string.copy_confirm_msg_fmt,
+                    plan.count(), Util.formatSize(plan.bytes), plan.skip.size());
+        } else {
+            msg = Trans.get(a, R.string.copy_confirm_update_fmt,
+                    plan.count(), Util.formatSize(plan.bytes), plan.replaced);
+        }
         if (!plan.reject.isEmpty()) {
             msg = msg + "\n" + Trans.get(a, R.string.copy_confirm_reject_fmt, plan.reject.size());
         }

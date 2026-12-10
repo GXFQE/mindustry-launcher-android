@@ -1942,17 +1942,19 @@ public final class PluginHost {
         // 这一套核心；接口这层只做三件事 —— 名字归一、码表翻译、回调切主线程。
 
         @Override public CopyPlan planSlotCopy(String fromSlot, String toSlot, String kind,
-                                               List<ItemInfo> items) {
+                                               List<ItemInfo> items, int mode) {
             Context c = getBaseContext();
             String from = slotName(c, fromSlot);
             String to = trim(toSlot);
             int k = SlotCopy.kindOf(kind);
-            if (k < 0) {
-                return new CopyPlan(CopyPlan.KIND_MODS, from, to, 0, 0, 0, 0, CopyPlan.BLOCKED_INVALID);
+            int m = copyMode(mode);
+            if (k < 0 || m < 0) {
+                return new CopyPlan(CopyPlan.KIND_MODS, m < 0 ? 0 : m, from, to,
+                        0, 0, 0, 0, 0, 0, CopyPlan.BLOCKED_INVALID);
             }
             SlotCopy.Plan p;
             try {
-                p = SlotCopy.plan(c, from, to, k, pickedItems(items));
+                p = SlotCopy.plan(c, from, to, k, pickedItems(items), m);
             } catch (Throwable t) {
                 p = null;
             }
@@ -1960,12 +1962,14 @@ public final class PluginHost {
         }
 
         @Override public void copySlotContent(String fromSlot, String toSlot, String kind,
-                                              List<ItemInfo> items, final CopyDone done) {
+                                              List<ItemInfo> items, int mode,
+                                              final CopyDone done) {
             final Context c = getBaseContext();
             final String from = slotName(c, fromSlot);
             final String to = trim(toSlot);
             final int k = SlotCopy.kindOf(kind);
-            final CopyPlan api = planSlotCopy(fromSlot, toSlot, kind, items);
+            final int m = copyMode(mode);
+            final CopyPlan api = planSlotCopy(fromSlot, toSlot, kind, items, mode);
             if (api.blocked != null) {
                 postCopy(done, Result.fail(api.blocked), 0, 0, 0, 0);
                 return;
@@ -1976,7 +1980,7 @@ public final class PluginHost {
                 @Override public void run() {
                     Mods.PackResult r;
                     try {
-                        r = SlotCopy.apply(c, SlotCopy.plan(c, from, to, k, picked));
+                        r = SlotCopy.apply(c, SlotCopy.plan(c, from, to, k, picked, m));
                     } catch (Throwable t) {
                         r = null;
                     }
@@ -2001,24 +2005,28 @@ public final class PluginHost {
             String to = trim(toSlot);
             int m = settingsMode(mode);
             if (m < 0) {
-                return new CopyPlan(CopyPlan.KIND_SETTINGS, from, to, 0, 0, 0, 0, CopyPlan.BLOCKED_INVALID);
+                return new CopyPlan(CopyPlan.KIND_SETTINGS, 0, from, to,
+                        0, 0, 0, 0, 0, 0, CopyPlan.BLOCKED_INVALID);
             }
             String blocked = settingsBlocked(c, from, to);
             if (blocked != null) {
-                return new CopyPlan(CopyPlan.KIND_SETTINGS, from, to, 0, 0, 0, 0, blocked);
+                return new CopyPlan(CopyPlan.KIND_SETTINGS, settingsApi(m), from, to,
+                        0, 0, 0, 0, 0, 0, blocked);
             }
             SettingsCopy.Plan p;
             try {
                 p = SettingsCopy.plan(c, from, to, m);
             } catch (IOException e) {
-                return new CopyPlan(CopyPlan.KIND_SETTINGS, from, to, 0, 0, 0, 0, CopyPlan.BLOCKED_NO_SOURCE);
+                return new CopyPlan(CopyPlan.KIND_SETTINGS, settingsApi(m), from, to,
+                        0, 0, 0, 0, 0, 0, CopyPlan.BLOCKED_NO_SOURCE);
             } catch (Throwable t) {
-                return new CopyPlan(CopyPlan.KIND_SETTINGS, from, to, 0, 0, 0, 0, CopyPlan.BLOCKED_INVALID);
+                return new CopyPlan(CopyPlan.KIND_SETTINGS, settingsApi(m), from, to,
+                        0, 0, 0, 0, 0, 0, CopyPlan.BLOCKED_INVALID);
             }
             String b = p.versionConflict ? CopyPlan.BLOCKED_INVALID
                     : (p.empty() ? CopyPlan.BLOCKED_NOTHING : null);
-            return new CopyPlan(CopyPlan.KIND_SETTINGS, from, to,
-                    p.writeCount, p.skipCount, p.deleteCount, 0, b);
+            return new CopyPlan(CopyPlan.KIND_SETTINGS, settingsApi(m), from, to,
+                    p.writeCount, p.skipCount, p.deleteCount, 0, 0, 0, b);
         }
 
         @Override public void copySettings(String fromSlot, String toSlot, int mode, final CopyDone done) {
@@ -2064,9 +2072,12 @@ public final class PluginHost {
             else if ("nothing".equals(p.blocked)) blocked = CopyPlan.BLOCKED_NOTHING;
             else if (p.blocked != null) blocked = CopyPlan.BLOCKED_INVALID;
             return new CopyPlan(SlotCopy.kindName(kind),
+                    p == null ? 0 : copyApi(p.mode),
                     p == null ? from : p.from, p == null ? to : p.to,
                     p == null ? 0 : p.copy.size(),
                     p == null ? 0 : p.skip.size(), 0,
+                    p == null ? 0 : p.replaced,
+                    p == null ? 0 : p.evict.size(),
                     p == null ? 0 : p.bytes, blocked);
         }
 
@@ -2087,6 +2098,29 @@ public final class PluginHost {
 
         private static String trim(String s) {
             return s == null ? "" : s.trim();
+        }
+
+        /** 内容复制的档位：插件那三个常量与 {@link SlotWrite} **同值**（界面与接口共用一个选择器）。 */
+        private static int copyMode(int mode) {
+            if (mode == PluginApi.COPY_UPDATE || mode == PluginApi.COPY_FILL
+                    || mode == PluginApi.COPY_REPLACE) {
+                return SlotWrite.sane(mode);
+            }
+            return -1;
+        }
+
+        /** 核心档位 → 插件常量（内容复制同值直接透；设置那三档顺序不同，见 {@link #settingsApi}）。 */
+        private static int copyApi(int coreMode) {
+            return coreMode == SlotWrite.KEEP_OLD ? PluginApi.COPY_FILL
+                    : coreMode == SlotWrite.REPLACE ? PluginApi.COPY_REPLACE
+                    : PluginApi.COPY_UPDATE;
+        }
+
+        /** 核心档位 → 设置复制的插件常量（FILL=0 / OVERWRITE=1 / REPLACE=2，顺序与核心不同）。 */
+        private static int settingsApi(int coreMode) {
+            if (coreMode == SlotWrite.KEEP_OLD) return PluginApi.SETTINGS_FILL;
+            if (coreMode == SlotWrite.REPLACE) return PluginApi.SETTINGS_REPLACE;
+            return PluginApi.SETTINGS_OVERWRITE;
         }
 
         /** 插件三档 → 核心那三档（顺序与 {@link PluginApi#SETTINGS_FILL} 不同，别直接透传）。 */

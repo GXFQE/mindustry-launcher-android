@@ -7,8 +7,8 @@ package io.mdt.launcher.api;
  * （{@link PluginApi#planSettingsCopy}）。单位由 {@link #kind} 决定：
  * <ul>
  *   <li>内容类（{@code mods} / {@code saves} / {@code maps} / {@code blueprints}）：
- *       {@link #write} / {@link #skip} / {@link #failed} 是**份数**，{@link #bytes} 是字节数，
- *       {@link #remove} 恒 0；</li>
+ *       {@link #write} / {@link #skip} / {@link #replace} / {@link #evict} 是**份数**，
+ *       {@link #bytes} 是字节数，{@link #remove} 恒 0（那是设置档的"删键数"）；</li>
  *   <li>{@code settings}：{@link #write} / {@link #skip} 是**键数**，{@link #remove} 是
  *       REPLACE 档会从目标槽删掉的键数，{@link #bytes} 恒 0。</li>
  * </ul>
@@ -45,6 +45,9 @@ public final class CopyPlan {
 
     /** 复制哪一类（{@link #KIND_*} 之一）。 */
     public final String kind;
+    /** 合并档位：{@link PluginApi#COPY_UPDATE} / {@code COPY_FILL} / {@code COPY_REPLACE}
+     *  （设置复制里对应 FILL / OVERWRITE / REPLACE）。 */
+    public final int mode;
     /** 源槽名。 */
     public final String fromSlot;
     /** 目标槽名。 */
@@ -57,21 +60,29 @@ public final class CopyPlan {
      * <p>注意 FILL 档里"目标已有这个键"**不进这里**（既没写也没跳，只是不动它）。
      */
     public final int skip;
-    /** 会从目标删掉多少（只有 settings 的 REPLACE 档非 0）。 */
+    /** 会从目标删掉多少（只有 settings 的 REPLACE 档非 0；内容复制恒 0）。 */
     public final int remove;
+    /** UPDATE 档：{@link #write} 里有几份会替换目标已有的同名条目（旧的进中转站）。 */
+    public final int replace;
+    /** REPLACE 档：目标槽这一类里会被先挪进中转站的条目数（内容复制专用；设置复制恒 0）。 */
+    public final int evict;
     /** 内容复制的总字节数（settings 恒 0）。 */
     public final long bytes;
     /** null = 现在能做；否则是 {@link #BLOCKED_*} 原因码。 */
     public final String blocked;
 
-    public CopyPlan(String kind, String fromSlot, String toSlot,
-                    int write, int skip, int remove, long bytes, String blocked) {
+    public CopyPlan(String kind, int mode, String fromSlot, String toSlot,
+                    int write, int skip, int remove, int replace, int evict, long bytes,
+                    String blocked) {
         this.kind = kind == null ? "" : kind;
+        this.mode = mode;
         this.fromSlot = fromSlot == null ? "" : fromSlot;
         this.toSlot = toSlot == null ? "" : toSlot;
         this.write = write;
         this.skip = skip;
         this.remove = remove;
+        this.replace = replace;
+        this.evict = evict;
         this.bytes = bytes;
         this.blocked = blocked;
     }
@@ -80,8 +91,9 @@ public final class CopyPlan {
     public boolean canApply() { return blocked == null; }
 
     @Override public String toString() {
-        return "CopyPlan{" + kind + ", " + fromSlot + " -> " + toSlot
+        return "CopyPlan{" + kind + ", mode=" + mode + ", " + fromSlot + " -> " + toSlot
                 + ", write=" + write + ", skip=" + skip + ", remove=" + remove
+                + ", replace=" + replace + ", evict=" + evict
                 + ", bytes=" + bytes + (blocked == null ? "" : ", blocked=" + blocked) + "}";
     }
 }

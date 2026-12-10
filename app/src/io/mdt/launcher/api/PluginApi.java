@@ -1280,27 +1280,38 @@ public interface PluginApi {
      *                 {@code path}，宿主逐个复核"是不是源槽那一类目录的直接子项"；{@code null} ⇒
      *                 整类（该槽这一类目录下的全部条目）。给了不认识的路径 ⇒ {@code invalid}
      *                 （不静默丢掉：接口不该替插件猜它想复制什么）
+     * @param mode     {@link #COPY_UPDATE} / {@link #COPY_FILL} / {@link #COPY_REPLACE}——
+     *                 与界面上那个"更新 / 补齐 / 覆盖"选择器同源（{@code SlotWrite}）；
+     *                 其它值 ⇒ {@code invalid}
      * @return 非 null；{@code blocked} 为 {@link CopyPlan#BLOCKED_NO_SOURCE} /
      *         {@code GAME_RUNNING} / {@code NOTHING} / {@code SAME_SLOT} / {@code INVALID}
      *         时 {@code canApply()} 为 false
      */
-    CopyPlan planSlotCopy(String fromSlot, String toSlot, String kind, List<ItemInfo> items);
+    CopyPlan planSlotCopy(String fromSlot, String toSlot, String kind, List<ItemInfo> items,
+                          int mode);
 
     /**
      * **v54**：把 {@link #planSlotCopy} 说的事**真的做掉**（界面「复制到其他槽…」的同一个实现）。
      *
-     * <p>同名不覆盖：目标已有同名条目的那几份**跳过**（换掉旧内容请走导入），所以这个动作
-     * 永远是"只增不改"。每份先写 {@code <name>.part}、长度校验通过才改名落地；一份失败就抛掉
+     * <p>三档由 {@code mode} 定，与界面同一条实现（宿主不提供"另一套合并规则"）：
+     * <ul>
+     *   <li>{@link #COPY_FILL}：目标已有同名的**跳过**（只增不改）；</li>
+     *   <li>{@link #COPY_UPDATE}：同名的用源那份覆盖，**旧件先挪进中转站**（不硬删），
+     *       目标里多出来的留着；</li>
+     *   <li>{@link #COPY_REPLACE}：目标槽这一类的条目**整批**先挪进中转站，再写这一批。</li>
+     * </ul>
+     * 每份先写 {@code <name>.part}、长度校验通过才改名落地；一份失败就抛掉
      * 那半份（只动它自己），**已经成功的不回滚** —— {@code CopyDone.failed} 会告诉插件有几份没成。
      *
      * <p>后台线程干活、回调回主线程；全程持有写门禁（目标槽有实例在跑 ⇒ {@code game-running}，
      * 一个字节都不写）。回调里的 {@code bytes} 是**实际**写过去的字节数。
      *
      * @param items 与 {@link #planSlotCopy} 同一套口径（{@code null} = 整类）
+     * @param mode  与 {@link #planSlotCopy} 同一个参数
      * @param done  主线程回调；{@code copied} / {@code skipped} / {@code failed} 是份数
      */
     void copySlotContent(String fromSlot, String toSlot, String kind, List<ItemInfo> items,
-                         CopyDone done);
+                         int mode, CopyDone done);
 
     /**
      * **v54**：游戏设置复制的计划（{@code settings.bin} 的键，**不动任何文件**）。
@@ -1341,6 +1352,13 @@ public interface PluginApi {
     int SETTINGS_OVERWRITE = 1;
     /** 设置复制的档位：以源为准整段替换（目标独有的键会被删）。 */
     int SETTINGS_REPLACE = 2;
+
+    /** 内容复制的档位：同名的用源覆盖，旧件进中转站（与 {@code SlotWrite.UPDATE} 同值）。 */
+    int COPY_UPDATE = 0;
+    /** 内容复制的档位：只补缺的，同名的跳过（与 {@code SlotWrite.KEEP_OLD} 同值）。 */
+    int COPY_FILL = 1;
+    /** 内容复制的档位：目标这一类先整批挪进中转站，再写（与 {@code SlotWrite.REPLACE} 同值）。 */
+    int COPY_REPLACE = 2;
 
     // ══ 回调 ═══════════════════════════════════════════════════════════════
 

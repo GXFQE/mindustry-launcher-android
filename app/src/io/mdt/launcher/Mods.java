@@ -795,6 +795,10 @@ public final class Mods {
         public final List<String> failedList = new ArrayList<>();
         /** 批量复制：真正复制过去的字节数 */
         public long copiedBytes;
+        /** 跨槽复制「更新」：替换掉目标同名条目的份数（旧的已进中转站；导入路径恒 0） */
+        public int replaced;
+        /** 跨槽复制「覆盖」：从目标槽先挪进中转站的份数（其它路径恒 0） */
+        public int removed;
 
         /**
          * 人读正文。★ P3：**收 `Context`** —— 这是弹窗正文（`ModsActivity` 三处直接塞进 `alert`），
@@ -824,6 +828,12 @@ public final class Mods {
             }
             sb.append(Trans.get(ctx, R.string.pack_report_copied_fmt, copied.size(),
                     Util.formatSize(copiedBytes))).append('\n');
+            if (replaced > 0) {
+                sb.append(Trans.get(ctx, R.string.pack_report_replaced_n_fmt, replaced)).append('\n');
+            }
+            if (removed > 0) {
+                sb.append(Trans.get(ctx, R.string.pack_report_removed_n_fmt, removed)).append('\n');
+            }
             if (!skipped.isEmpty()) {
                 sb.append(Trans.get(ctx, R.string.pack_report_skipped_fmt, skipped.size(),
                         join(skipped))).append('\n');

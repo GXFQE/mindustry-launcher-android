@@ -105,7 +105,7 @@ DELETION_BASELINE = {
     "SlotArchive.java": 1,
     # 2026-12-10（第 453 轮）：跨槽复制的唯一实现 —— 两处 `deleteTree(part)` 都是清自己的
     # 半成品（`.part`），不碰任何正式文件。
-    "SlotCopy.java": 2,
+    "SlotCopy.java": 3,
     "SlotOps.java": 1,
     "SlotWrite.java": 1,
     "Trash.java": 8,

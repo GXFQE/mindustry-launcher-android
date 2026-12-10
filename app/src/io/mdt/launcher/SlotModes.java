@@ -19,16 +19,19 @@ import android.widget.TextView;
  */
 final class SlotModes {
 
+    /** 问的是哪一种"合"：整槽写入 / 复制设置 / 跨槽复制内容（第 453 轮加了第三种） */
+    static final int CTX_SLOT = 0, CTX_SETTINGS = 1, CTX_COPY = 2;
+
     private final Activity a;
     private final RadioGroup group;
     private final TextView hint;
-    private final boolean settings;
+    private final int ctx;
 
-    private SlotModes(Activity a, RadioGroup group, TextView hint, boolean settings) {
+    private SlotModes(Activity a, RadioGroup group, TextView hint, int ctx) {
         this.a = a;
         this.group = group;
         this.hint = hint;
-        this.settings = settings;
+        this.ctx = ctx;
     }
 
     /**
@@ -44,33 +47,55 @@ final class SlotModes {
      *   ⇒ 绑定搬到这里、由 {@link #bind} 统一调用：**同一个控件的接线只有一份**。
      */
     static void bindTexts(android.content.Context c, View form) {
-        bindTexts(c, form, false);
+        bindTexts(c, form, CTX_SLOT);
     }
 
     /**
      * @param settings true = 7.3c 的“复制设置”（标题 / 三条 hint 说“键”，不说“文件”）
      */
     static void bindTexts(android.content.Context c, View form, boolean settings) {
+        bindTexts(c, form, settings ? CTX_SETTINGS : CTX_SLOT);
+    }
+
+    /**
+     * @param ctx {@link #CTX_SLOT} / {@link #CTX_SETTINGS} / {@link #CTX_COPY}
+     *            （跨槽复制没有"动手前自动备份"那一步 ⇒ 那条提示整行走 {@code GONE}，
+     *            与三个模式本身共用布局，见 `dialog_slot_mode.xml`）
+     */
+    static void bindTexts(android.content.Context c, View form, int ctx) {
         if (c == null || form == null) return;
         Trans.bind(form, R.id.tx_slot_mode_title,
-                settings ? R.string.settings_copy_mode_title : R.string.slot_mode_title);
+                ctx == CTX_SETTINGS ? R.string.settings_copy_mode_title
+                        : ctx == CTX_COPY ? R.string.copy_mode_title : R.string.slot_mode_title);
         Trans.bind(form, R.id.slot_mode_update, R.string.slot_mode_update);
         Trans.bind(form, R.id.slot_mode_keep, R.string.slot_mode_keep);
         Trans.bind(form, R.id.slot_mode_replace, R.string.slot_mode_replace);
-        Trans.bind(form, R.id.tx_slot_mode_autobak_note, R.string.slot_mode_autobak_note);
+        View note = form.findViewById(R.id.tx_slot_mode_autobak_note);
+        if (note != null) {
+            if (ctx == CTX_COPY) {
+                note.setVisibility(View.GONE);
+            } else {
+                note.setVisibility(View.VISIBLE);
+                Trans.bind(form, R.id.tx_slot_mode_autobak_note, R.string.slot_mode_autobak_note);
+            }
+        }
     }
 
     static SlotModes bind(Activity a, View form) {
-        return bind(a, form, false);
+        return bind(a, form, CTX_SLOT);
     }
 
     static SlotModes bind(Activity a, View form, boolean settings) {
+        return bind(a, form, settings ? CTX_SETTINGS : CTX_SLOT);
+    }
+
+    static SlotModes bind(Activity a, View form, int ctx) {
         if (a == null || form == null) return null;
-        bindTexts(a, form, settings);
+        bindTexts(a, form, ctx);
         RadioGroup g = (RadioGroup) form.findViewById(R.id.slot_mode_group);
         TextView h = (TextView) form.findViewById(R.id.slot_mode_hint);
         if (g == null) return null;
-        SlotModes m = new SlotModes(a, g, h, settings);
+        SlotModes m = new SlotModes(a, g, h, ctx);
         g.check(R.id.slot_mode_update);
         g.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(RadioGroup rg, int id) { m.refresh(); }
@@ -86,11 +111,18 @@ final class SlotModes {
     }
 
     private int hintRes() {
-        if (settings) {
+        if (ctx == CTX_SETTINGS) {
             switch (mode()) {
                 case SlotWrite.KEEP_OLD: return R.string.settings_mode_keep_hint;
                 case SlotWrite.REPLACE: return R.string.settings_mode_replace_hint;
                 default: return R.string.settings_mode_update_hint;
+            }
+        }
+        if (ctx == CTX_COPY) {
+            switch (mode()) {
+                case SlotWrite.KEEP_OLD: return R.string.copy_mode_keep_hint;
+                case SlotWrite.REPLACE: return R.string.copy_mode_replace_hint;
+                default: return R.string.copy_mode_update_hint;
             }
         }
         switch (mode()) {

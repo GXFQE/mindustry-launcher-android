@@ -6659,11 +6659,20 @@ public final class SelfTest {
      * <ol>
      *   <li><b>接口面</b>：四个方法 + {@code CopyDone} 的形状、三档常量、{@code CopyPlan} 的字段；</li>
      *   <li><b>码表</b>：{@code BLOCKED_*} 的字符串是契约（插件按它分支，改一个字母就是破坏性变更）；</li>
-     *   <li><b>数字</b>：同名跳过 / 四类都认 / 外来条目被拒 / 三档设置各写几键删几键 ——
-     *       夹具让"写"与"跳过"两个数**不同**，同了就说明尺子自己坏了。</li>
+     *   <li><b>数字</b>：三档各自的写 / 跳 / 替换 / 清走四组数 —— 补齐只增、更新替换进中转站、
+     *       覆盖连"源里没有的那份"也先挪走；夹具让几个数**两两不同**，同了就说明尺子自己坏了。</li>
      * </ol>
      * 造出来的槽在结尾清掉，不给设备留垃圾。
      */
+    /** 中转站里"原名是它"的份数（名字形如 `<戳>__<槽>__<原名>`；跨槽复制那几条断言用） */
+    private static int trashCount(Context ctx, int kind, String origName) {
+        File[] fs = SlotCopy.trashDirOf(ctx, kind).listFiles();
+        int n = 0;
+        if (fs == null) return 0;
+        for (File f : fs) if (f.getName().endsWith("__" + origName)) n++;
+        return n;
+    }
+
     private static void pluginV54(Context ctx, List<String> L, int[] stat) {
         L.add("");
         L.add("【v54 · 跨槽复制：计划 / 执行 / 码表（第 453 轮）】");
@@ -6671,24 +6680,34 @@ public final class SelfTest {
                         && PluginApi.SETTINGS_FILL == 0 && PluginApi.SETTINGS_OVERWRITE == 1
                         && PluginApi.SETTINGS_REPLACE == 2,
                 "版本 54，三档 SETTINGS_* = 0 / 1 / 2");
+        ok(stat, L, PluginApi.COPY_UPDATE == 0 && PluginApi.COPY_FILL == 1
+                        && PluginApi.COPY_REPLACE == 2
+                        && PluginApi.COPY_UPDATE == SlotWrite.UPDATE
+                        && PluginApi.COPY_FILL == SlotWrite.KEEP_OLD
+                        && PluginApi.COPY_REPLACE == SlotWrite.REPLACE,
+                "复制三档 COPY_* = 0 / 1 / 2，且与 SlotWrite 同值（界面与接口共用一个选择器）");
 
         boolean shape = true;
         String miss = "";
         try {
-            PluginApi.class.getMethod("planSlotCopy", String.class, String.class, String.class, List.class);
+            PluginApi.class.getMethod("planSlotCopy", String.class, String.class, String.class,
+                    List.class, int.class);
             PluginApi.class.getMethod("copySlotContent", String.class, String.class, String.class,
-                    List.class, PluginApi.CopyDone.class);
+                    List.class, int.class, PluginApi.CopyDone.class);
             PluginApi.class.getMethod("planSettingsCopy", String.class, String.class, int.class);
             PluginApi.class.getMethod("copySettings", String.class, String.class, int.class,
                     PluginApi.CopyDone.class);
             PluginApi.CopyDone.class.getMethod("onDone", io.mdt.launcher.api.Result.class,
                     int.class, int.class, int.class, long.class);
             io.mdt.launcher.api.CopyPlan.class.getField("kind");
+            io.mdt.launcher.api.CopyPlan.class.getField("mode");
             io.mdt.launcher.api.CopyPlan.class.getField("fromSlot");
             io.mdt.launcher.api.CopyPlan.class.getField("toSlot");
             io.mdt.launcher.api.CopyPlan.class.getField("write");
             io.mdt.launcher.api.CopyPlan.class.getField("skip");
             io.mdt.launcher.api.CopyPlan.class.getField("remove");
+            io.mdt.launcher.api.CopyPlan.class.getField("replace");
+            io.mdt.launcher.api.CopyPlan.class.getField("evict");
             io.mdt.launcher.api.CopyPlan.class.getField("bytes");
             io.mdt.launcher.api.CopyPlan.class.getField("blocked");
             io.mdt.launcher.api.CopyPlan.class.getMethod("canApply");
@@ -6696,7 +6715,7 @@ public final class SelfTest {
             shape = false;
             miss = String.valueOf(t);
         }
-        ok(stat, L, shape, "接口面：四个方法 / CopyDone 五个参数 / CopyPlan 八个字段都在"
+        ok(stat, L, shape, "接口面：四个方法 / CopyDone 五个参数 / CopyPlan 十一个字段都在"
                 + (shape ? "" : "（" + miss + "）"));
 
         ok(stat, L, "same-slot".equals(io.mdt.launcher.api.CopyPlan.BLOCKED_SAME_SLOT)
@@ -6717,7 +6736,7 @@ public final class SelfTest {
         boolean made = false;
         try {
             write(new File(Data.savesDirOf(ctx, S), "a.msav"), "1111".getBytes("UTF-8"));
-            write(new File(Data.savesDirOf(ctx, S), "dup.msav"), "22".getBytes("UTF-8"));
+            write(new File(Data.savesDirOf(ctx, S), "dup.msav"), "2222".getBytes("UTF-8"));
             write(new File(Data.savesDirOf(ctx, D), "dup.msav"), "zz".getBytes("UTF-8"));
             write(new File(new File(Data.dirOf(ctx, S), "maps"), "m.msav"), "mm".getBytes("UTF-8"));
             write(new File(new File(Data.dirOf(ctx, S), "schematics"), "b.msch"), "bb".getBytes("UTF-8"));
@@ -6728,9 +6747,10 @@ public final class SelfTest {
         }
         ok(stat, L, made, "夹具：源槽四类各一份（存档两份，目标槽已有同名 dup.msav）");
 
-        SlotCopy.Plan ps = SlotCopy.plan(ctx, S, D, SlotCopy.SAVES, null);
-        ok(stat, L, ps.blocked == null && ps.count() == 1 && ps.skip.size() == 1 && ps.bytes == 4,
-                "计划：写 1 份（a.msav）/ 跳过 1 份（目标已有 dup）/ 字节 = 4");
+        SlotCopy.Plan ps = SlotCopy.plan(ctx, S, D, SlotCopy.SAVES, null, SlotWrite.KEEP_OLD);
+        ok(stat, L, ps.blocked == null && ps.count() == 1 && ps.skip.size() == 1 && ps.bytes == 4
+                        && ps.mode == SlotWrite.KEEP_OLD && ps.replaced == 0 && ps.evict.isEmpty(),
+                "补齐档的计划：写 1 份（a.msav）/ 跳过 1 份（目标已有 dup）/ 字节 = 4");
 
         Mods.PackResult r = SlotCopy.apply(ctx, ps);
         File dstA = new File(Data.savesDirOf(ctx, D), "a.msav");
@@ -6738,27 +6758,61 @@ public final class SelfTest {
                         && dstA.isFile() && dstA.length() == 4 && r.copiedBytes == 4,
                 "执行：a.msav 落地 4 字节（同名 dup 没被覆盖）");
 
-        SlotCopy.Plan again = SlotCopy.plan(ctx, S, D, SlotCopy.SAVES, null);
+        SlotCopy.Plan again = SlotCopy.plan(ctx, S, D, SlotCopy.SAVES, null, SlotWrite.KEEP_OLD);
         ok(stat, L, "nothing".equals(again.blocked) && again.count() == 0,
                 "同名不覆盖：再计划一次 ⇒ nothing（目标那份 dup.msav 还是 2 字节）");
 
-        int nMods = SlotCopy.plan(ctx, S, D, SlotCopy.MODS, null).count();
-        int nMaps = SlotCopy.plan(ctx, S, D, SlotCopy.MAPS, null).count();
-        int nBps = SlotCopy.plan(ctx, S, D, SlotCopy.BLUEPRINTS, null).count();
+        int nMods = SlotCopy.plan(ctx, S, D, SlotCopy.MODS, null, SlotWrite.KEEP_OLD).count();
+        int nMaps = SlotCopy.plan(ctx, S, D, SlotCopy.MAPS, null, SlotWrite.KEEP_OLD).count();
+        int nBps = SlotCopy.plan(ctx, S, D, SlotCopy.BLUEPRINTS, null, SlotWrite.KEEP_OLD).count();
         ok(stat, L, nMods == 1 && nMaps == 1 && nBps == 1,
                 "四类都认：模组 / 地图 / 蓝图各 1 份（实测 " + nMods + " / " + nMaps + " / " + nBps + "）");
 
         List<SlotCopy.Item> foreign = new ArrayList<SlotCopy.Item>();
         foreign.add(new SlotCopy.Item(new File(Data.savesDirOf(ctx, D), "dup.msav")));
-        SlotCopy.Plan pf = SlotCopy.plan(ctx, S, D, SlotCopy.SAVES, foreign);
+        SlotCopy.Plan pf = SlotCopy.plan(ctx, S, D, SlotCopy.SAVES, foreign, SlotWrite.KEEP_OLD);
         ok(stat, L, pf.reject.size() == 1 && pf.count() == 0,
                 "外来条目（不是源槽这一类目录的直接子项）⇒ 进 reject，不静默复制");
 
-        ok(stat, L, "same".equals(SlotCopy.plan(ctx, S, S, SlotCopy.SAVES, null).blocked),
+        ok(stat, L, "same".equals(SlotCopy.plan(ctx, S, S, SlotCopy.SAVES, null,
+                        SlotWrite.KEEP_OLD).blocked),
                 "同槽 ⇒ same（界面那层翻成 same-slot）");
-        ok(stat, L, "no-src".equals(SlotCopy.plan(ctx, "st-v54-none", S, SlotCopy.SAVES, null).blocked)
-                        && "no-src".equals(SlotCopy.plan(ctx, D, S, SlotCopy.MAPS, null).blocked),
+        ok(stat, L, "no-src".equals(SlotCopy.plan(ctx, "st-v54-none", S, SlotCopy.SAVES, null,
+                        SlotWrite.KEEP_OLD).blocked)
+                        && "no-src".equals(SlotCopy.plan(ctx, D, S, SlotCopy.MAPS, null,
+                        SlotWrite.KEEP_OLD).blocked),
                 "源没有这一类目录 ⇒ no-src（D 没建过 maps/；界面那层翻成 not-found）");
+
+        // ── 更新档：同名的用源覆盖，旧件先进中转站（不是硬删） ──────────────
+        int oldDup = trashCount(ctx, SlotCopy.SAVES, "dup.msav");
+        int oldA = trashCount(ctx, SlotCopy.SAVES, "a.msav");
+        SlotCopy.Plan pu = SlotCopy.plan(ctx, S, D, SlotCopy.SAVES, null, SlotWrite.UPDATE);
+        boolean updPlan = pu.blocked == null && pu.count() == 2 && pu.skip.isEmpty()
+                && pu.replaced == 2 && pu.bytes == 8 && pu.evict.isEmpty();
+        Mods.PackResult ru = updPlan ? SlotCopy.apply(ctx, pu) : null;
+        File dstDup = new File(Data.savesDirOf(ctx, D), "dup.msav");
+        ok(stat, L, updPlan && ru != null && ru.ok && ru.replaced == 2 && ru.removed == 0
+                        && dstDup.length() == 4
+                        && trashCount(ctx, SlotCopy.SAVES, "dup.msav") == oldDup + 1
+                        && trashCount(ctx, SlotCopy.SAVES, "a.msav") == oldA + 1,
+                "更新档：两份都写（目标那两份各进中转站一次），dup 由 2 字节变 4 字节");
+
+        // ── 覆盖档：目标这一类整批挪走（含源里没有的），再写这一批 ──────────
+        try {
+            write(new File(Data.savesDirOf(ctx, D), "only-dst.msav"), "77".getBytes("UTF-8"));
+        } catch (Throwable ignored) {
+            // 夹具写不进去下面那几条会自己变红
+        }
+        int oldOnly = trashCount(ctx, SlotCopy.SAVES, "only-dst.msav");
+        SlotCopy.Plan pr = SlotCopy.plan(ctx, S, D, SlotCopy.SAVES, null, SlotWrite.REPLACE);
+        boolean repPlan = pr.blocked == null && pr.count() == 2 && pr.evict.size() == 3
+                && pr.replaced == 0 && pr.skip.isEmpty();
+        Mods.PackResult rr = repPlan ? SlotCopy.apply(ctx, pr) : null;
+        File onlyDst = new File(Data.savesDirOf(ctx, D), "only-dst.msav");
+        ok(stat, L, repPlan && rr != null && rr.ok && rr.removed == 3 && rr.copied.size() == 2
+                        && !onlyDst.exists()
+                        && trashCount(ctx, SlotCopy.SAVES, "only-dst.msav") == oldOnly + 1,
+                "覆盖档：目标原有的 3 份（含源里没有的 only-dst）全进中转站，再写 2 份");
 
         // 三档设置：键数与"跳过"的口径（宿主拒写的黑名单键）
         LinkedHashMap<String, Object> sm = new LinkedHashMap<String, Object>();

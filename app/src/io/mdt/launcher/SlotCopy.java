@@ -14,8 +14,9 @@ import java.util.List;
  *
  * <p>三条口径（都是有意的）：
  * <ol>
- *   <li>目标槽已有同名条目 ⇒ **跳过**，不覆盖。跨槽复制是批量动作，覆盖等于一次替换掉
- *       对方槽里十几份东西；要替换单个条目走「导入」（它逐个确认）；</li>
+ *   <li>目标槽已有同名条目怎么处理，由 **mode** 决定（与整槽写入同一套三档，见 {@link SlotWrite}）：
+ *       {@link SlotWrite#UPDATE} 源盖目标（旧件先挪中转站）、{@link SlotWrite#KEEP_OLD} 只补缺的、
+ *       {@link SlotWrite#REPLACE} 目标这一类先整批挪中转站再写；界面上选一次，别在这里替他猜；</li>
  *   <li>先写 `<名字>.part` 再改名 ⇒ 中途被杀时目标槽里不会出现"半个但看着可用"的条目；</li>
  *   <li>只判**写入目标**那道写门禁（源槽只是读 —— 读放行）。目标槽的实例在跑 ⇒ 整批拒。</li>
  * </ol>
@@ -65,6 +66,16 @@ final class SlotCopy {
     /** 某一类的目录。**不建目录**（扫描不该留下空壳） */
     static File dirOf(android.content.Context ctx, String slot, int kind) {
         return new File(Data.dirOf(ctx, slot), dirName(kind));
+    }
+
+    /** 这一类的中转站（被替换 / 被清走的目标条目进这里） */
+    static File trashDirOf(android.content.Context ctx, int kind) {
+        switch (kind) {
+            case SAVES: return Trash.savesDir(ctx);
+            case MAPS: return Trash.mapsDir(ctx);
+            case BLUEPRINTS: return Trash.schemsDir(ctx);
+            default: return Trash.modsDir(ctx);
+        }
     }
 
     /** 一份可复制的条目：名字就是复制后的名字 */
@@ -125,21 +136,28 @@ final class SlotCopy {
         return out;
     }
 
-    /** 一次复制的计划（界面拿去摊开"多少份 / 多少字节 / 多少会被跳过"） */
+    /** 一次复制的计划（界面拿去摊开"多少份 / 多少字节 / 多少会被替换或清走"） */
     static final class Plan {
         final int kind;
         final String from, to;
+        /** {@link SlotWrite#UPDATE} / {@link SlotWrite#KEEP_OLD} / {@link SlotWrite#REPLACE} */
+        final int mode;
         final List<Item> copy = new ArrayList<>();
         final List<String> skip = new ArrayList<>();
         final List<String> reject = new ArrayList<>();
+        /** REPLACE：目标这一类里要被先挪去中转站的条目 */
+        final List<File> evict = new ArrayList<>();
+        /** UPDATE：copy 里有几份会替换目标已有的同名条目 */
+        int replaced;
         long bytes;
         /** null = 可以干；否则是原因码（见 {@link #blockedText}） */
         String blocked;
 
-        Plan(int kind, String from, String to) {
+        Plan(int kind, String from, String to, int mode) {
             this.kind = kind;
             this.from = from;
             this.to = to;
+            this.mode = SlotWrite.sane(mode);
         }
 
         int count() { return copy.size(); }
@@ -149,10 +167,11 @@ final class SlotCopy {
      * 算一份计划：**只读**，不动任何文件（界面在确认页之前调它）。
      *
      * @param picked 勾选的条目；null = 这一类全部
+     * @param mode   {@link SlotWrite} 三档（界面上"更新 / 补齐 / 覆盖"）
      */
     static Plan plan(android.content.Context ctx, String from, String to, int kind,
-                     List<Item> picked) {
-        Plan p = new Plan(kind, from, to);
+                     List<Item> picked, int mode) {
+        Plan p = new Plan(kind, from, to, mode);
         if (kind < MODS || kind > BLUEPRINTS || from == null || from.trim().isEmpty()
                 || to == null || to.trim().isEmpty()) {
             p.blocked = "invalid";
@@ -181,12 +200,18 @@ final class SlotCopy {
                 p.reject.add(it.name);
                 continue;
             }
-            if (new File(dstDir, it.name).exists()) {
+            boolean exists = new File(dstDir, it.name).exists();
+            if (exists && p.mode == SlotWrite.KEEP_OLD) {
                 p.skip.add(it.name);
                 continue;
             }
+            if (exists && p.mode == SlotWrite.UPDATE) p.replaced++;
             p.copy.add(it);
             p.bytes += it.bytes;
+        }
+        if (p.mode == SlotWrite.REPLACE) {
+            // 覆盖 = 目标槽这一类**整批**换掉（不只是勾选里撞名的那几份）
+            p.evict.addAll(listKind(dstDir, kind));
         }
         if (p.copy.isEmpty()) p.blocked = "nothing";
         return p;
@@ -206,7 +231,7 @@ final class SlotCopy {
 
     /**
      * 执行计划（会写盘）。结果类型与导入/复制共用 {@link Mods.PackResult}
-     * （`copied` / `skipped` / `failedList` / `copiedBytes` 三份清单自带计数）。
+     * （`copied` / `skipped` / `replaced` / `removed` / `failedList` / `copiedBytes` 各带计数）。
      */
     static Mods.PackResult apply(android.content.Context ctx, Plan p) {
         if (p.blocked != null) {
@@ -214,12 +239,42 @@ final class SlotCopy {
             return blockedResult(r, p.blocked);
         }
         File dstDir = dirOf(ctx, p.to, p.kind);
+        File trash = trashDirOf(ctx, p.kind);
+        // REPLACE：目标这一类先整批挪去中转站（挪不删；挪不动的留着，下面复写会按同名报失败）
+        int removed = 0;
+        if (p.mode == SlotWrite.REPLACE) {
+            for (File f : p.evict) {
+                if (f == null || !f.exists()) continue;
+                if (stow(ctx, f, trash) != null) removed++;
+            }
+        }
         List<File> srcs = new ArrayList<>();
         for (Item it : p.copy) srcs.add(it.file);
-        Mods.PackResult r = copyFiles(ctx, srcs, dstDir, false, null);
+        Mods.PackResult r = copyFiles(ctx, srcs, dstDir, p.mode != SlotWrite.KEEP_OLD, trash);
+        r.removed = removed;
         // 计划里已经跳过的那几份也要进结果（结果页 / 接口的 skipped 都读它）
         r.skipped.addAll(p.skip);
         return r;
+    }
+
+    /**
+     * 把槽里的一份条目**挪进中转站**（挪不删）。
+     *
+     * <p>与 {@link Mods#deleteToTrash} / `MapFiles` / `BlueprintFiles` 同一条纪律：
+     * 中转站名带来源槽（{@link Trash#nameFor}，恢复时默认放回原槽），
+     * 跨卷 rename 由 {@link Trash#move} 兜底成"复制 + 校验 + 删源"。
+     *
+     * @return 中转站里那份；失败返回 null（调用方**不许**当成功继续覆盖）
+     */
+    static File stow(android.content.Context ctx, File f, File trashDir) {
+        if (f == null || trashDir == null) return null;
+        if (!f.isFile() && !f.isDirectory()) return null;
+        if (!trashDir.isDirectory() && !trashDir.mkdirs() && !trashDir.isDirectory()) return null;
+        File to = new File(trashDir, Trash.nameFor(Trash.slotLabel(f.getParentFile()), f.getName()));
+        if (to.exists()) Data.deleteTree(to);          // 理论上带时间戳不会撞，撞了就换新的那份
+        if (!Trash.move(f, to)) return null;
+        Trash.pruneIn(trashDir);
+        return to;
     }
 
     /** 原因码 → 用户能读的一句（界面 / 接口文案共用一份，别在两边各写一套） */
@@ -243,7 +298,8 @@ final class SlotCopy {
     /**
      * **一份复制循环**（文件 / 目录都走它）。
      *
-     * @param overwrite false = 同名跳过（跨槽复制的口径）；true = 旧件先挪中转站再替换
+     * @param overwrite false = 同名跳过（"补齐"档）；true = 旧件先挪中转站再替换（"更新"档）
+     * @param trashDir  被替换的旧件进哪个中转站；null ⇒ 不允许替换（宁可不做也不硬删）
      */
     static Mods.PackResult copyFiles(android.content.Context ctx, List<File> srcs, File dstDir,
                                      boolean overwrite, File trashDir) {
@@ -256,17 +312,26 @@ final class SlotCopy {
         if (!dstDir.isDirectory() && !dstDir.mkdirs() && !dstDir.isDirectory()) {
             return r.fail(Mods.PackResult.P_MKDIR, dstDir.getAbsolutePath(), dstDir.getAbsolutePath());
         }
+        boolean replace = overwrite && trashDir != null;   // 旧件有地方去，才谈得上"替换"
         if (srcs == null) srcs = new ArrayList<>();
         for (File f : srcs) {
             if (f == null || !f.exists()) continue;
             File dst = new File(dstDir, f.getName());
-            if (dst.exists() && !overwrite) {
+            if (dst.exists() && !replace) {
                 r.skipped.add(f.getName());
                 continue;
             }
             File part = new File(dstDir, f.getName() + ".part");
             try {
                 Data.deleteTree(part);              // 上一轮中断留下的
+                if (dst.exists()) {
+                    // ★ 先挪去中转站、成功之后才写新的 —— "绝不静默丢数据"（与 Mods.place 同一条）
+                    if (stow(ctx, dst, trashDir) == null) {
+                        throw new java.io.IOException(Trans.get(ctx, R.string.mods_err_stash_failed_fmt,
+                                dst.getName()));
+                    }
+                    r.replaced++;
+                }
                 if (f.isDirectory()) {
                     if (!part.mkdirs()) {
                         throw new java.io.IOException(Trans.get(ctx, R.string.mods_err_tmp_mkdir));

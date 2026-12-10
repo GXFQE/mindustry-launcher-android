@@ -2178,10 +2178,10 @@
          勾选条目 → 选目标槽 → 确认 → 后台复制 → 结果。方向统一为「当前槽 → 另一个槽」；
          目标槽有同名条目一律**跳过**（要替换走导入）。判据在 `SlotCopy` 一处。 -->
     <string name="copy_act_title">Copy to another slot…</string>
-    <string name="copy_row_sub_mods">Copy this slot mods to another slot (same names are skipped)</string>
-    <string name="copy_row_sub_saves">Copy this slot saves to another slot (same names are skipped)</string>
-    <string name="copy_row_sub_maps">Copy this slot maps to another slot (same names are skipped)</string>
-    <string name="copy_row_sub_bps">Copy this slot blueprints to another slot (same names are skipped)</string>
+    <string name="copy_row_sub_mods">Copy this slot mods to another slot</string>
+    <string name="copy_row_sub_saves">Copy this slot saves to another slot</string>
+    <string name="copy_row_sub_maps">Copy this slot maps to another slot</string>
+    <string name="copy_row_sub_bps">Copy this slot blueprints to another slot</string>
     <string name="copy_no_items">Nothing in this slot can be copied</string>
     <string name="copy_pick_head_fmt">%1$d items · check the ones to copy</string>
     <string name="copy_btn_fmt">Copy (%1$d)</string>
@@ -2197,8 +2197,22 @@
     <string name="copy_hint_fmt">They are in slot “%1$s” now — switch to that slot to see them.</string>
     <string name="copy_blocked_running">The game of the target slot is running. Quit it first.</string>
     <string name="copy_blocked_no_src">This slot has no content of this kind.</string>
-    <string name="copy_blocked_nothing">Everything checked already exists in the target slot, so nothing was copied.</string>
+    <string name="copy_blocked_nothing">Nothing in this batch needs copying.</string>
     <string name="copy_blocked_invalid">This selection is not valid.</string>
+
+    <!-- v453: three merge modes for cross-slot copy (same SlotWrite semantics, worded for entries) -->
+    <string name="copy_mode_title">What about names that already exist there?</string>
+    <string name="copy_mode_update_hint">Same names get the new copy; the old one goes to Trash. Extra entries in the slot stay.</string>
+    <string name="copy_mode_keep_hint">Same names keep what the slot has. Only missing entries are added.</string>
+    <string name="copy_mode_replace_hint">Everything of this kind in the slot goes to Trash first, then this batch is written.</string>
+    <string name="copy_mode_next">Pick slot…</string>
+    <string name="copy_confirm_update_fmt">Copy %1$d items (%2$s).
+%3$d of them replace existing ones; the old copies go to Trash.</string>
+    <string name="copy_confirm_replace_fmt">Copy %1$d items (%2$s).
+The %3$d items of this kind already in that slot go to Trash first.</string>
+    <string name="pack_report_replaced_n_fmt">%1$d of them replaced existing ones (old copies are in Trash).</string>
+    <string name="pack_report_removed_n_fmt">Moved %1$d existing items from that slot into Trash.</string>
+    <string name="mods_err_stash_failed_fmt">could not move the old copy into Trash: %1$s</string>
 
     <!--
       ══ F21 地图资源统计 ═════════════════════════════════════════════════════
