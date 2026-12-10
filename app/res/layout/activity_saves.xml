@@ -83,6 +83,22 @@
             android:background="@color/divider" />
 
         <!--
+          跨槽复制（第 453 轮）：四个内容页**同一行、同一个位置**（导入 → 导出 → 复制 → 删除 → 筛选）。
+          方向统一为「当前槽 → 另一个槽」；流程与判据在 `SlotCopyUi` / `SlotCopy` 一处。
+        -->
+        <include
+            android:id="@+id/row_save_copy"
+            layout="@layout/row_action"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginStart="62dp"
+            android:background="@color/divider" />
+
+        <!--
           ★ 第 157 轮：存档也能删（与地图 / 蓝图 / 模组同一套：旧件挪进中转站）。
             用户 2026-10-17：「地图和蓝图能删，存档和模组又不能删」。
           ⚠️ 不碰 `saves/` 之外的东西（`BatchIo.deletable` 是唯一判据）。

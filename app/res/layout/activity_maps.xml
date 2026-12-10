@@ -94,6 +94,22 @@
             android:background="@color/divider" />
 
         <!--
+          跨槽复制（第 453 轮）：四个内容页**同一行、同一个位置**（导入 → 导出 → 复制 → 删除 → 筛选）。
+          方向统一为「当前槽 → 另一个槽」；流程与判据在 `SlotCopyUi` / `SlotCopy` 一处。
+        -->
+        <include
+            android:id="@+id/row_maps_copy"
+            layout="@layout/row_action"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginStart="62dp"
+            android:background="@color/divider" />
+
+        <!--
           ★ 2026-10-11（第 129 轮）：**批量删除**（与蓝图页同一行、同一套实现，见 REF §90.7）。
           ⚠️ 与上面几行的区别：这一行**会动文件** —— 但只挪进中转站，不直接删。
         -->

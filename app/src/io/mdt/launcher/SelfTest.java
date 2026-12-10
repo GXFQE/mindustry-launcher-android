@@ -5442,6 +5442,8 @@ public final class SelfTest {
         pluginV51(ctx, L, stat);
         // ★ v52：宿主设置只读（第 411 轮）
         pluginV52(ctx, L, stat);
+        // ★ v54：跨槽复制（第 453 轮）
+        pluginV54(ctx, L, stat);
     }
 
     /**
@@ -6649,6 +6651,135 @@ public final class SelfTest {
         // 收尾：把造出来的槽与那个中转站容器清掉（容器是本轮的测试产物，不是用户数据）
         Data.deleteSlotForever(ctx, B);
         if (tC.dest != null) Data.deleteTree(tC.dest);
+    }
+
+    /**
+     * 第 453 轮（v54）：**跨槽复制** —— 计划与执行共用 {@code SlotCopy} / {@code SettingsCopy}，
+     * 所以尺子钉的是"接口面 + 码表 + 数字"这三样：
+     * <ol>
+     *   <li><b>接口面</b>：四个方法 + {@code CopyDone} 的形状、三档常量、{@code CopyPlan} 的字段；</li>
+     *   <li><b>码表</b>：{@code BLOCKED_*} 的字符串是契约（插件按它分支，改一个字母就是破坏性变更）；</li>
+     *   <li><b>数字</b>：同名跳过 / 四类都认 / 外来条目被拒 / 三档设置各写几键删几键 ——
+     *       夹具让"写"与"跳过"两个数**不同**，同了就说明尺子自己坏了。</li>
+     * </ol>
+     * 造出来的槽在结尾清掉，不给设备留垃圾。
+     */
+    private static void pluginV54(Context ctx, List<String> L, int[] stat) {
+        L.add("");
+        L.add("【v54 · 跨槽复制：计划 / 执行 / 码表（第 453 轮）】");
+        ok(stat, L, PluginHost.API == 54 && PluginApi.DOC_VERSION == PluginHost.API
+                        && PluginApi.SETTINGS_FILL == 0 && PluginApi.SETTINGS_OVERWRITE == 1
+                        && PluginApi.SETTINGS_REPLACE == 2,
+                "版本 54，三档 SETTINGS_* = 0 / 1 / 2");
+
+        boolean shape = true;
+        String miss = "";
+        try {
+            PluginApi.class.getMethod("planSlotCopy", String.class, String.class, String.class, List.class);
+            PluginApi.class.getMethod("copySlotContent", String.class, String.class, String.class,
+                    List.class, PluginApi.CopyDone.class);
+            PluginApi.class.getMethod("planSettingsCopy", String.class, String.class, int.class);
+            PluginApi.class.getMethod("copySettings", String.class, String.class, int.class,
+                    PluginApi.CopyDone.class);
+            PluginApi.CopyDone.class.getMethod("onDone", io.mdt.launcher.api.Result.class,
+                    int.class, int.class, int.class, long.class);
+            io.mdt.launcher.api.CopyPlan.class.getField("kind");
+            io.mdt.launcher.api.CopyPlan.class.getField("fromSlot");
+            io.mdt.launcher.api.CopyPlan.class.getField("toSlot");
+            io.mdt.launcher.api.CopyPlan.class.getField("write");
+            io.mdt.launcher.api.CopyPlan.class.getField("skip");
+            io.mdt.launcher.api.CopyPlan.class.getField("remove");
+            io.mdt.launcher.api.CopyPlan.class.getField("bytes");
+            io.mdt.launcher.api.CopyPlan.class.getField("blocked");
+            io.mdt.launcher.api.CopyPlan.class.getMethod("canApply");
+        } catch (Throwable t) {
+            shape = false;
+            miss = String.valueOf(t);
+        }
+        ok(stat, L, shape, "接口面：四个方法 / CopyDone 五个参数 / CopyPlan 八个字段都在"
+                + (shape ? "" : "（" + miss + "）"));
+
+        ok(stat, L, "same-slot".equals(io.mdt.launcher.api.CopyPlan.BLOCKED_SAME_SLOT)
+                        && "not-found".equals(io.mdt.launcher.api.CopyPlan.BLOCKED_NO_SOURCE)
+                        && "game-running".equals(io.mdt.launcher.api.CopyPlan.BLOCKED_GAME_RUNNING)
+                        && "nothing".equals(io.mdt.launcher.api.CopyPlan.BLOCKED_NOTHING)
+                        && "invalid".equals(io.mdt.launcher.api.CopyPlan.BLOCKED_INVALID)
+                        && "mods".equals(io.mdt.launcher.api.CopyPlan.KIND_MODS)
+                        && "settings".equals(io.mdt.launcher.api.CopyPlan.KIND_SETTINGS),
+                "码表：五个 BLOCKED_* 与两个 KIND_* 的字符串没漂（插件按它分支）");
+
+        final String S = "st-v54-src";
+        final String D = "st-v54-dst";
+        Data.deleteSlotForever(ctx, S);
+        Data.deleteSlotForever(ctx, D);
+        Data.createSlotCode(ctx, S);
+        Data.createSlotCode(ctx, D);
+        boolean made = false;
+        try {
+            write(new File(Data.savesDirOf(ctx, S), "a.msav"), "1111".getBytes("UTF-8"));
+            write(new File(Data.savesDirOf(ctx, S), "dup.msav"), "22".getBytes("UTF-8"));
+            write(new File(Data.savesDirOf(ctx, D), "dup.msav"), "zz".getBytes("UTF-8"));
+            write(new File(new File(Data.dirOf(ctx, S), "maps"), "m.msav"), "mm".getBytes("UTF-8"));
+            write(new File(new File(Data.dirOf(ctx, S), "schematics"), "b.msch"), "bb".getBytes("UTF-8"));
+            write(new File(new File(Data.dirOf(ctx, S), "mods"), "x.jar"), "jj".getBytes("UTF-8"));
+            made = true;
+        } catch (IOException e) {
+            L.add("  · 写夹具失败：" + e);
+        }
+        ok(stat, L, made, "夹具：源槽四类各一份（存档两份，目标槽已有同名 dup.msav）");
+
+        SlotCopy.Plan ps = SlotCopy.plan(ctx, S, D, SlotCopy.SAVES, null);
+        ok(stat, L, ps.blocked == null && ps.count() == 1 && ps.skip.size() == 1 && ps.bytes == 4,
+                "计划：写 1 份（a.msav）/ 跳过 1 份（目标已有 dup）/ 字节 = 4");
+
+        Mods.PackResult r = SlotCopy.apply(ctx, ps);
+        File dstA = new File(Data.savesDirOf(ctx, D), "a.msav");
+        ok(stat, L, r.ok && r.copied.size() == 1 && r.skipped.size() == 1
+                        && dstA.isFile() && dstA.length() == 4 && r.copiedBytes == 4,
+                "执行：a.msav 落地 4 字节（同名 dup 没被覆盖）");
+
+        SlotCopy.Plan again = SlotCopy.plan(ctx, S, D, SlotCopy.SAVES, null);
+        ok(stat, L, "nothing".equals(again.blocked) && again.count() == 0,
+                "同名不覆盖：再计划一次 ⇒ nothing（目标那份 dup.msav 还是 2 字节）");
+
+        int nMods = SlotCopy.plan(ctx, S, D, SlotCopy.MODS, null).count();
+        int nMaps = SlotCopy.plan(ctx, S, D, SlotCopy.MAPS, null).count();
+        int nBps = SlotCopy.plan(ctx, S, D, SlotCopy.BLUEPRINTS, null).count();
+        ok(stat, L, nMods == 1 && nMaps == 1 && nBps == 1,
+                "四类都认：模组 / 地图 / 蓝图各 1 份（实测 " + nMods + " / " + nMaps + " / " + nBps + "）");
+
+        List<SlotCopy.Item> foreign = new ArrayList<SlotCopy.Item>();
+        foreign.add(new SlotCopy.Item(new File(Data.savesDirOf(ctx, D), "dup.msav")));
+        SlotCopy.Plan pf = SlotCopy.plan(ctx, S, D, SlotCopy.SAVES, foreign);
+        ok(stat, L, pf.reject.size() == 1 && pf.count() == 0,
+                "外来条目（不是源槽这一类目录的直接子项）⇒ 进 reject，不静默复制");
+
+        ok(stat, L, "same".equals(SlotCopy.plan(ctx, S, S, SlotCopy.SAVES, null).blocked),
+                "同槽 ⇒ same（界面那层翻成 same-slot）");
+        ok(stat, L, "no-src".equals(SlotCopy.plan(ctx, "st-v54-none", S, SlotCopy.SAVES, null).blocked)
+                        && "no-src".equals(SlotCopy.plan(ctx, D, S, SlotCopy.MAPS, null).blocked),
+                "源没有这一类目录 ⇒ no-src（D 没建过 maps/；界面那层翻成 not-found）");
+
+        // 三档设置：键数与"跳过"的口径（宿主拒写的黑名单键）
+        LinkedHashMap<String, Object> sm = new LinkedHashMap<String, Object>();
+        sm.put("k1", Boolean.TRUE);
+        sm.put("k2", Integer.valueOf(3));
+        sm.put("mod-x-failed", Boolean.FALSE);
+        LinkedHashMap<String, Object> tm = new LinkedHashMap<String, Object>();
+        tm.put("k2", Integer.valueOf(9));
+        tm.put("k9", "z");
+        SettingsBin.Values sv = new SettingsBin.Values(sm, true, 0);
+        SettingsBin.Values tv = new SettingsBin.Values(tm, true, 0);
+        SettingsCopy.Plan fill = SettingsCopy.plan(sv, tv, SlotWrite.KEEP_OLD);
+        SettingsCopy.Plan over = SettingsCopy.plan(sv, tv, SlotWrite.UPDATE);
+        SettingsCopy.Plan repl = SettingsCopy.plan(sv, tv, SlotWrite.REPLACE);
+        ok(stat, L, fill.writeCount == 1 && fill.deleteCount == 0 && fill.skipCount == 1
+                        && over.writeCount == 2 && over.deleteCount == 0
+                        && repl.writeCount == 2 && repl.deleteCount == 1 && repl.skipCount == 1,
+                "三档设置的键数：补齐 1/0/1 · 覆盖 2/0 · 替换 2/删 1（黑名单键恒跳过）");
+
+        Data.deleteSlotForever(ctx, S);
+        Data.deleteSlotForever(ctx, D);
     }
 
     /**
@@ -10549,7 +10680,8 @@ public final class SelfTest {
             write(new File(new File(srcMods, "pack-test"), "config.json"),
                     "{\"settings\":1}".getBytes("UTF-8"));     // 游戏的模组配置目录（无 meta）
             write(new File(srcMods, "half.zip.part"), "HALF".getBytes("UTF-8"));
-            Mods.PackResult r8 = Mods.copyMods(ctx, srcMods, dstMods, false, trash);
+            Mods.PackResult r8 = SlotCopy.copyFiles(ctx,
+                    SlotCopy.listKind(srcMods, SlotCopy.MODS), dstMods, false, trash);
             // 源槽此刻有 4 个顶层条目：good-mod.zip / dirmod / pack-test / half.zip.part
             // ⇒ 该复制的是**前 3 个**（`.part` 是"写一半"的东西，必须被跳过）
             ok(stat, L, r8.ok && r8.copied.size() == 3,
@@ -10561,7 +10693,8 @@ public final class SelfTest {
                             && new File(dstMods, "dirmod/mod.json").isFile()
                             && new File(dstMods, "pack-test/config.json").isFile(),
                     "⑦ ★逐字节一致：zip 包 md5 相同，目录模组与**模组配置目录**都跟过去了");
-            Mods.PackResult r9 = Mods.copyMods(ctx, srcMods, dstMods, false, trash);
+            Mods.PackResult r9 = SlotCopy.copyFiles(ctx,
+                    SlotCopy.listKind(srcMods, SlotCopy.MODS), dstMods, false, trash);
             ok(stat, L, r9.copied.isEmpty() && r9.skipped.size() == 3,
                     "⑦ 再复制一次 ⇒ 全部跳过（不覆盖）：skipped=" + r9.skipped.size());
 

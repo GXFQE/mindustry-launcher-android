@@ -209,6 +209,10 @@ public class SavesActivity extends BaseActivity {
                         SlotIo.exportSave(SavesActivity.this, s);
                     }
                 });
+        Util.bindAction(root, R.id.row_save_copy, R.drawable.ic_copy,
+                R.string.copy_act_title, R.string.copy_row_sub_saves, new Runnable() {
+                    @Override public void run() { SlotCopyUi.open(SavesActivity.this, mSlot, SlotCopy.SAVES); }
+                });
         Util.bindAction(root, R.id.row_save_del, R.drawable.ic_trash,
                 R.string.batch_del_row, R.string.batch_del_sub, new Runnable() {
                     @Override public void run() { promptDeleteSaves(); }

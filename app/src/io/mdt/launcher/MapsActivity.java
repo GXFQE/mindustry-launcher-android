@@ -230,6 +230,14 @@ public class MapsActivity extends BaseActivity {
                     }
                 });
 
+        // 跨槽复制（第 453 轮）：与另外三页同一行、同一个位置
+        Util.bindAction(root, R.id.row_maps_copy, R.drawable.ic_copy,
+                R.string.copy_act_title, R.string.copy_row_sub_maps, new Runnable() {
+                    @Override public void run() {
+                        SlotCopyUi.open(MapsActivity.this, mSlot, SlotCopy.MAPS);
+                    }
+                });
+
         // ★ 2026-10-11（第 129 轮）：**批量删除**（勾几份 ⇒ 一次性挪进中转站）。
         //   与导出同一个勾选对话框；判据与单份删除**同一条**（见 `promptDeleteMaps` 的注释）。
         Util.bindAction(root, R.id.row_maps_del, R.drawable.ic_trash,

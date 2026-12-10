@@ -827,9 +827,21 @@ final class SlotOps {
      */
     static void pickSlot(final CardStack parent, final Activity a, int titleRes, final String prefer,
                          boolean hideArchived, final SlotPick2 cb) {
+        pickSlot(parent, a, titleRes, prefer, hideArchived, null, cb);
+    }
+
+    /**
+     * ★ 再加一条：**把某一个槽从候选里排除**（跨槽复制要用 —— 目标槽不能是源槽本身）。
+     *
+     * <p>为什么在这里排除而不是"选中后再拒"：列表里出现一个点了就报错的项，等于让用户
+     * 白点一次（第 425 轮"藏归档槽"同一条理由）。</p>
+     */
+    static void pickSlot(final CardStack parent, final Activity a, int titleRes, final String prefer,
+                         boolean hideArchived, String exclude, final SlotPick2 cb) {
         List<Data.Slot> slots = new java.util.ArrayList<Data.Slot>();
         for (Data.Slot s : Data.allSlots(a)) {
             if (s == null) continue;
+            if (exclude != null && exclude.equals(s.name)) continue;
             if (hideArchived && SlotArchive.isArchived(a, s.name)) continue;
             slots.add(s);
         }

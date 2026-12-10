@@ -376,11 +376,11 @@
     <string name="slot_op_restore">Restore this one…</string>
     <string name="slot_op_backup_delete">Delete this one…</string>
     <string name="slot_op_rename">Rename this slot…</string>
-    <string name="slot_op_copy_settings">Copy settings from another slot…</string>
+    <string name="slot_op_copy_settings">Copy this slot settings to…</string>
     <string name="slot_op_delete">Delete this slot…</string>
 
     <!-- 7.3c：跨槽设置复制（全黑名单 + 槽导入三档） -->
-    <string name="settings_copy_pick_source">Copy settings from which slot?</string>
+    <string name="settings_copy_pick_target">Copy the settings into which slot?</string>
     <string name="settings_copy_title_fmt">Copy settings into “%1$s”</string>
     <string name="settings_copy_mode_title">What should this do to the settings?</string>
     <string name="settings_mode_update_hint">Keys in both slots get the source value. Keys only in this slot stay.</string>
@@ -400,6 +400,7 @@
     <string name="settings_copy_failed_noreason">The write did not go through, and no reason was recorded.</string>
     <string name="settings_copy_game_running">Quit the target slot game before copying settings.</string>
     <string name="settings_copy_same_slot">Pick a different slot.</string>
+    <string name="settings_copy_dst_archived">That slot is archived, so it cannot take settings.</string>
 
     <string name="new_slot_title">New slot</string>
     <string name="new_slot_msg">A slot is a separate set of game data. Give different versions different slots and their saves never overwrite each other.</string>
@@ -1048,10 +1049,10 @@
     <string name="pack_err_name_taken_fmt">this slot already has a mod called \"%1$s\" — replacing it would overwrite the original file, so ask first</string>
     <string name="pack_err_not_a_mod">this package is not a mod the game can load</string>
     <string name="pack_err_import_failed">something went wrong during the import</string>
-    <string name="pack_err_copy_no_src">the source slot has no mods/ folder</string>
-    <string name="pack_err_copy_no_dst">cannot reach the mods/ folder of the target slot</string>
+    <string name="pack_err_copy_no_src">the source slot has no folder for this kind of content</string>
+    <string name="pack_err_copy_no_dst">cannot reach that folder in the target slot</string>
     <string name="pack_err_copy_same">the source slot and the target slot are the same</string>
-    <string name="pack_err_copy_unreadable">could not read the contents of the source slot mods/</string>
+    <string name="pack_err_copy_unreadable">could not read that folder in the source slot</string>
     <string name="pack_err_copy_nothing">nothing was copied</string>
     <string name="mods_err_tmp_mkdir">could not create the temporary directory</string>
     <string name="mods_err_copy_bytes_fmt">the copied size does not match: %1$s</string>
@@ -2159,8 +2160,6 @@
     <!-- ══ F13 第三阶段：模组包导入 / 跨槽复制 ══════════════════════════════ -->
     <string name="mods_act_import_title">Import a mod…</string>
     <string name="mods_act_import_sub">Pick .jar / .zip here; multi-select, or one zip</string>
-    <string name="mods_act_copy_title">Copy this slot mods to…</string>
-    <string name="mods_act_copy_sub_fmt">Copy the mods of \"%1$s\" to another slot</string>
     <string name="chooser_pick_mod">Pick a mod package</string>
     <string name="mods_import_progress_title">Import mod package</string>
     <string name="mods_import_progress_fmt">Putting \"%1$s\" into slot \"%2$s\"…</string>
@@ -2175,15 +2174,31 @@
     <string name="mods_import_health_head">Health check (plug-in):</string>
     <string name="mods_import_health_ok">✅ The plug-in found nothing that would stop it from loading (dependencies / structure / version / blacklist).</string>
     <string name="batch_import_health_fmt">Health · %1$s · %2$s</string>
-    <string name="mods_copy_pick_title">Copy to which slot?</string>
-    <string name="mods_copy_no_target">There is only this one slot, so there is nowhere to copy to</string>
-    <string name="mods_copy_confirm_title_fmt">Copy into \"%1$s\"?</string>
-    <string name="mods_copy_confirm_msg_fmt">Copies the whole mod set of \"%1$s\" into \"%2$s\":\n%3$d items · %4$s\n\n%5$d of them already exist there and will be skipped.\nToggle states are not copied.</string>
-    <string name="mods_copy_progress_fmt">Copying %1$d items into \"%2$s\"…</string>
-    <string name="mods_copy_progress_title">Copying mods</string>
-    <string name="mods_copy_result_title">Copy result</string>
-    <string name="mods_copy_title_ok">Start copying</string>
-    <string name="mods_copy_blocked">The game is running and would interfere with the copy. Exit the game first.</string>
+    <!-- ══ 跨槽复制（第 453 轮）：四个内容页同一行、同一套流程 ═══════════════
+         勾选条目 → 选目标槽 → 确认 → 后台复制 → 结果。方向统一为「当前槽 → 另一个槽」；
+         目标槽有同名条目一律**跳过**（要替换走导入）。判据在 `SlotCopy` 一处。 -->
+    <string name="copy_act_title">Copy to another slot…</string>
+    <string name="copy_row_sub_mods">Copy this slot mods to another slot (same names are skipped)</string>
+    <string name="copy_row_sub_saves">Copy this slot saves to another slot (same names are skipped)</string>
+    <string name="copy_row_sub_maps">Copy this slot maps to another slot (same names are skipped)</string>
+    <string name="copy_row_sub_bps">Copy this slot blueprints to another slot (same names are skipped)</string>
+    <string name="copy_no_items">Nothing in this slot can be copied</string>
+    <string name="copy_pick_head_fmt">%1$d items · check the ones to copy</string>
+    <string name="copy_btn_fmt">Copy (%1$d)</string>
+    <string name="copy_pick_slot_title">Copy into which slot?</string>
+    <string name="copy_confirm_title_fmt">Copy into “%1$s”?</string>
+    <string name="copy_confirm_msg_fmt">Copy %1$d items (%2$s).\n%3$d of them already exist in that slot and will be skipped.</string>
+    <string name="copy_confirm_reject_fmt">%1$d checked items are not in this slot and were ignored.</string>
+    <string name="copy_ok">Start copying</string>
+    <string name="copy_progress_title">Copying</string>
+    <string name="copy_progress_fmt">Copying %1$d items into “%2$s”…</string>
+    <string name="copy_result_title">Copy result</string>
+    <string name="copy_failed_title">Copy failed</string>
+    <string name="copy_hint_fmt">They are in slot “%1$s” now — switch to that slot to see them.</string>
+    <string name="copy_blocked_running">The game of the target slot is running. Quit it first.</string>
+    <string name="copy_blocked_no_src">This slot has no content of this kind.</string>
+    <string name="copy_blocked_nothing">Everything checked already exists in the target slot, so nothing was copied.</string>
+    <string name="copy_blocked_invalid">This selection is not valid.</string>
 
     <!--
       ══ F21 地图资源统计 ═════════════════════════════════════════════════════

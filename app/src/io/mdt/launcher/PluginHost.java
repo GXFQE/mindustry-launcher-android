@@ -14,10 +14,12 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 import dalvik.system.DexClassLoader;
+import io.mdt.launcher.api.CopyPlan;
 import io.mdt.launcher.api.GitHubRelease;
 import io.mdt.launcher.api.ItemInfo;
 import io.mdt.launcher.api.PluginApi;
@@ -157,7 +159,7 @@ public final class PluginHost {
      * `:game` 进程里按 `data/room.toml` 触发常驻 worker（{@link io.mdt.launcher.api.PluginWorker}）。
      * 只有 `"api": 53` 及以上的插件才会跑 worker。老插件（无 `worker` / 无 `lib`）行为不变。
      */
-    public static final int API = 53;
+    public static final int API = 54;
     /**
      * 还认的**最老**契约版本。
      *
@@ -1933,6 +1935,194 @@ public final class PluginHost {
 
         @Override public void renameItem(ItemInfo item, String newName, final Done done) {
             postDone(done, SlotOps.renameItemNow(getBaseContext(), item, newName));
+        }
+
+        // ---- v54（第 453 轮）：跨槽复制 -------------------------------------
+        // 与界面同源：四页「复制到其他槽…」与「复制本槽设置到…」走的是 SlotCopy / SettingsCopy
+        // 这一套核心；接口这层只做三件事 —— 名字归一、码表翻译、回调切主线程。
+
+        @Override public CopyPlan planSlotCopy(String fromSlot, String toSlot, String kind,
+                                               List<ItemInfo> items) {
+            Context c = getBaseContext();
+            String from = slotName(c, fromSlot);
+            String to = trim(toSlot);
+            int k = SlotCopy.kindOf(kind);
+            if (k < 0) {
+                return new CopyPlan(CopyPlan.KIND_MODS, from, to, 0, 0, 0, 0, CopyPlan.BLOCKED_INVALID);
+            }
+            SlotCopy.Plan p;
+            try {
+                p = SlotCopy.plan(c, from, to, k, pickedItems(items));
+            } catch (Throwable t) {
+                p = null;
+            }
+            return apiPlan(k, from, to, p);
+        }
+
+        @Override public void copySlotContent(String fromSlot, String toSlot, String kind,
+                                              List<ItemInfo> items, final CopyDone done) {
+            final Context c = getBaseContext();
+            final String from = slotName(c, fromSlot);
+            final String to = trim(toSlot);
+            final int k = SlotCopy.kindOf(kind);
+            final CopyPlan api = planSlotCopy(fromSlot, toSlot, kind, items);
+            if (api.blocked != null) {
+                postCopy(done, Result.fail(api.blocked), 0, 0, 0, 0);
+                return;
+            }
+            final List<SlotCopy.Item> picked = pickedItems(items);
+            // 整类可能几十 MB ⇒ 后台线程；写门禁由 SlotCopy 在真写之前再过一次
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    Mods.PackResult r;
+                    try {
+                        r = SlotCopy.apply(c, SlotCopy.plan(c, from, to, k, picked));
+                    } catch (Throwable t) {
+                        r = null;
+                    }
+                    int copied = r == null ? 0 : r.copied.size();
+                    int skipped = r == null ? 0 : r.skipped.size();
+                    int failed = r == null ? api.write : r.failedList.size();
+                    long bytes = r == null ? 0 : r.copiedBytes;
+                    Result res;
+                    if (r == null) res = Result.fail("io");
+                    else if (r.failedList.isEmpty()) res = Result.ok();
+                    else if (r.errCode == Mods.PackResult.P_GAME_RUNNING) res = Result.fail("game-running");
+                    else if (copied == 0 && skipped == 0) res = Result.fail("io");
+                    else res = Result.fail("partial");
+                    postCopy(done, res, copied, skipped, failed, bytes);
+                }
+            }, "plugin-slot-copy").start();
+        }
+
+        @Override public CopyPlan planSettingsCopy(String fromSlot, String toSlot, int mode) {
+            Context c = getBaseContext();
+            String from = slotName(c, fromSlot);
+            String to = trim(toSlot);
+            int m = settingsMode(mode);
+            if (m < 0) {
+                return new CopyPlan(CopyPlan.KIND_SETTINGS, from, to, 0, 0, 0, 0, CopyPlan.BLOCKED_INVALID);
+            }
+            String blocked = settingsBlocked(c, from, to);
+            if (blocked != null) {
+                return new CopyPlan(CopyPlan.KIND_SETTINGS, from, to, 0, 0, 0, 0, blocked);
+            }
+            SettingsCopy.Plan p;
+            try {
+                p = SettingsCopy.plan(c, from, to, m);
+            } catch (IOException e) {
+                return new CopyPlan(CopyPlan.KIND_SETTINGS, from, to, 0, 0, 0, 0, CopyPlan.BLOCKED_NO_SOURCE);
+            } catch (Throwable t) {
+                return new CopyPlan(CopyPlan.KIND_SETTINGS, from, to, 0, 0, 0, 0, CopyPlan.BLOCKED_INVALID);
+            }
+            String b = p.versionConflict ? CopyPlan.BLOCKED_INVALID
+                    : (p.empty() ? CopyPlan.BLOCKED_NOTHING : null);
+            return new CopyPlan(CopyPlan.KIND_SETTINGS, from, to,
+                    p.writeCount, p.skipCount, p.deleteCount, 0, b);
+        }
+
+        @Override public void copySettings(String fromSlot, String toSlot, int mode, final CopyDone done) {
+            final Context c = getBaseContext();
+            final CopyPlan api = planSettingsCopy(fromSlot, toSlot, mode);
+            if (api.blocked != null) {
+                postCopy(done, Result.fail(api.blocked), 0, 0, 0, 0);
+                return;
+            }
+            final int m = settingsMode(mode);
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    SettingsBin.Result sr;
+                    try {
+                        sr = SettingsCopy.apply(c, api.toSlot,
+                                SettingsCopy.plan(c, api.fromSlot, api.toSlot, m));
+                    } catch (Throwable t) {
+                        sr = null;
+                    }
+                    if (sr == null) {
+                        postCopy(done, Result.fail("io"), 0, 0, 1, 0);
+                        return;
+                    }
+                    if (!sr.ok) {
+                        // 码表只有一份（v50 的 writeSettingsNow 用的那条；ok 时它给 null）
+                        String why = settingsReason(sr);
+                        postCopy(done, Result.fail(why == null ? "io" : why), 0, 0, 1, 0);
+                        return;
+                    }
+                    postCopy(done, Result.ok(), api.write, api.skip, 0, 0);
+                }
+            }, "plugin-settings-copy").start();
+        }
+
+        /** 核心计划 → 插件那份（`blocked` 码只翻一次；`reject` 非空 = 插件给错了条目）。 */
+        private static CopyPlan apiPlan(int kind, String from, String to, SlotCopy.Plan p) {
+            String blocked = null;
+            if (p == null) blocked = CopyPlan.BLOCKED_INVALID;
+            else if ("same".equals(p.blocked)) blocked = CopyPlan.BLOCKED_SAME_SLOT;
+            else if ("no-src".equals(p.blocked)) blocked = CopyPlan.BLOCKED_NO_SOURCE;
+            else if ("running".equals(p.blocked)) blocked = CopyPlan.BLOCKED_GAME_RUNNING;
+            else if (!p.reject.isEmpty()) blocked = CopyPlan.BLOCKED_INVALID;
+            else if ("nothing".equals(p.blocked)) blocked = CopyPlan.BLOCKED_NOTHING;
+            else if (p.blocked != null) blocked = CopyPlan.BLOCKED_INVALID;
+            return new CopyPlan(SlotCopy.kindName(kind),
+                    p == null ? from : p.from, p == null ? to : p.to,
+                    p == null ? 0 : p.copy.size(),
+                    p == null ? 0 : p.skip.size(), 0,
+                    p == null ? 0 : p.bytes, blocked);
+        }
+
+        /** 插件给的条目 → 核心那份（{@code path} 为 null = 不是槽里的文件 ⇒ 一个必被拒的占位）。 */
+        private static List<SlotCopy.Item> pickedItems(List<ItemInfo> items) {
+            if (items == null) return null;
+            List<SlotCopy.Item> out = new ArrayList<SlotCopy.Item>(items.size());
+            for (ItemInfo it : items) {
+                String path = it == null ? null : it.path;
+                out.add(new SlotCopy.Item(path == null ? new File("") : new File(path)));
+            }
+            return out;
+        }
+
+        private static String slotName(Context c, String slot) {
+            return slot == null || slot.trim().isEmpty() ? Data.currentSlot(c) : slot.trim();
+        }
+
+        private static String trim(String s) {
+            return s == null ? "" : s.trim();
+        }
+
+        /** 插件三档 → 核心那三档（顺序与 {@link PluginApi#SETTINGS_FILL} 不同，别直接透传）。 */
+        private static int settingsMode(int mode) {
+            if (mode == PluginApi.SETTINGS_FILL) return SlotWrite.KEEP_OLD;
+            if (mode == PluginApi.SETTINGS_OVERWRITE) return SlotWrite.UPDATE;
+            if (mode == PluginApi.SETTINGS_REPLACE) return SlotWrite.REPLACE;
+            return -1;
+        }
+
+        /** 两槽存在性与写门禁（计划的阻断原因只在这一处判）。 */
+        private static String settingsBlocked(Context c, String from, String to) {
+            if (from.equals(to)) return CopyPlan.BLOCKED_SAME_SLOT;
+            File sd = Data.slotDir(c, from);
+            File td = Data.slotDir(c, to);
+            if (sd == null || !sd.isDirectory() || td == null || !td.isDirectory()) {
+                return CopyPlan.BLOCKED_NO_SOURCE;
+            }
+            if (WriteGate.blockedSlot(c, to)) return CopyPlan.BLOCKED_GAME_RUNNING;
+            return null;
+        }
+
+        /** v54：复制类回调一律切回主线程（与 {@link #postDone} 同一条纪律）。 */
+        private void postCopy(final CopyDone done, final Result r, final int copied,
+                              final int skipped, final int failed, final long bytes) {
+            postMain(new Runnable() {
+                @Override public void run() {
+                    if (r.ok) refreshMain();
+                    if (done == null) return;
+                    try {
+                        done.onDone(r, copied, skipped, failed, bytes);
+                    } catch (Throwable ignored) {
+                        // 插件自己的回调抛异常不该把宿主带崩
+                    }
+                }
+            });
         }
 
         /** Data.SLOT_* → 插件 reason（码表只有一份，见 {@link Data#createSlotCode}）。 */

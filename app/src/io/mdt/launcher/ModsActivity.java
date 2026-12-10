@@ -189,7 +189,6 @@ public class ModsActivity extends BaseActivity
         }
     };
     private TextView mSlotSub;
-    private TextView mCopySub;
 
     /**
      * 导入中的目标槽 —— 必须跨 `onActivityResult` 存活（用户在系统选择器里待多久都有可能），
@@ -285,11 +284,12 @@ public class ModsActivity extends BaseActivity
                 R.string.mods_export, R.string.mods_export_sub, new Runnable() {
                     @Override public void run() { pickModExport(); }
                 });
-        View copyRow = Util.bindActionValue(root, R.id.row_mod_copy, R.drawable.ic_zip,
-                R.string.mods_act_copy_title, new Runnable() {
-                    @Override public void run() { pickCopyTarget(); }
+        Util.bindAction(root, R.id.row_mod_copy, R.drawable.ic_copy,
+                R.string.copy_act_title, R.string.copy_row_sub_mods, new Runnable() {
+                    @Override public void run() {
+                        SlotCopyUi.open(ModsActivity.this, mSlot, SlotCopy.MODS);
+                    }
                 });
-        mCopySub = (TextView) copyRow.findViewById(R.id.act_sub);
         Util.bindAction(root, R.id.row_mod_filter, R.drawable.ic_settings,
                 R.string.mods_act_filter_title, R.string.mods_act_filter_sub, new Runnable() {
                     @Override public void run() { pickFilter(); }
@@ -749,113 +749,9 @@ public class ModsActivity extends BaseActivity
         });
     }
 
-    /** 挑复制目标槽（排除源槽本身） */
-    private void pickCopyTarget() {
-        final List<Data.Slot> targets = new ArrayList<>();
-        for (Data.Slot s : Data.allSlots(this)) {
-            if (!s.name.equals(mSlot)) targets.add(s);
-        }
-        if (targets.isEmpty()) {
-            Toast.makeText(this, R.string.mods_copy_no_target, Toast.LENGTH_SHORT).show();
-            return;
-        }
-        String[] names = new String[targets.size()];
-        for (int i = 0; i < targets.size(); i++) {
-            Data.Slot s = targets.get(i);
-            names[i] = s.name + (s.active ? Trans.get(ModsActivity.this, R.string.slot_current_suffix) : "")
-                    + "  " + Trans.get(ModsActivity.this, R.string.slot_entry_fmt, s.files, Util.formatSize(s.bytes));
-        }
-        // ★ 第 263 轮：选槽 → 确认框原来是两个弹窗（换窗会闪），现在同一张卡里推页
-        final CardStack stack = new CardStack(this);
-        stack.root(Trans.get(this, R.string.mods_copy_pick_title),
-                CardStack.list(this, names, new CardStack.ItemClick() {
-                    @Override public void onClick(int w) {
-                        confirmCopy(stack, targets.get(w).name);
-                    }
-                }),
-                new CardStack.Btn(Trans.get(this, R.string.cancel), new Runnable() {
-                    @Override public void run() { stack.dismiss(); }
-                }));
-        stack.show();
-    }
-
-    /**
-     * 复制前的确认：把"复制多少项、其中多少会被跳过、复制的是什么"摊开。
-     *
-     * ★ 这里**没有**"覆盖"选项（`overwrite=false` 写死）：跨槽复制是**批量**动作，
-     *   覆盖意味着一次可能替换掉目标槽里十几个模组 —— 那是"批量破坏"，不该做成一个顺手勾的框。
-     *   要替换单个模组走「导入模组包」那条路（它会逐个确认）。**故意的不对称。**
-     */
-    private void confirmCopy(final CardStack stack, final String toSlot) {
-        final File from = new File(Data.dirOf(this, mSlot), "mods");
-        final File to = new File(Data.dirOf(this, toSlot), "mods");
-        int count = 0;
-        long bytes = 0;
-        int clash = 0;
-        File[] kids = from.listFiles();
-        if (kids != null) {
-            for (File f : kids) {
-                if (Data.contentSkipped(f)) continue;
-                count++;
-                bytes += f.isDirectory() ? Data.sizeTree(f) : f.length();
-                if (new File(to, f.getName()).exists()) clash++;
-            }
-        }
-        stack.pushMessage(Trans.get(ModsActivity.this, R.string.mods_copy_confirm_title_fmt, toSlot),
-                Trans.get(ModsActivity.this, R.string.mods_copy_confirm_msg_fmt,
-                        mSlot, toSlot, count, Util.formatSize(bytes), clash),
-                Trans.get(ModsActivity.this, R.string.mods_copy_title_ok), new Runnable() {
-                    @Override public void run() {
-                        stack.dismiss();
-                        doCopy(from, to, toSlot);
-                    }
-                });
-    }
-
-    private void doCopy(final File from, final File to, final String toSlot) {
-        // 2026-11-12（第 359 轮）：按**写入目标槽**判（多开前置）。源槽只是读（不变式②：读放行）；
-        // 以前是 `gameAlive && (源==当前槽 || 目标==当前槽)` 的近似：多开下会漏"另一个在跑的槽"，
-        // 单实例下又会挡掉"从当前槽拷到别的空槽"这种完全无害的动作。
-        if (WriteGate.blockedSlot(this, toSlot)) {
-            // ★ 2026-10-15：这里原来复用 `mods_copy_done`（「复制完成」）当标题 ——
-            //   正文却是"游戏正在运行，请先退出游戏"（同一屏自打脸）。拦下就说拦下。
-            alert(Trans.get(ModsActivity.this, R.string.game_busy_title),
-                    Trans.get(ModsActivity.this, R.string.mods_copy_blocked));
-            return;
-        }
-        int count = 0;
-        File[] kids = from.listFiles();
-        if (kids != null) {
-            for (File f : kids) if (!Data.contentSkipped(f)) count++;
-        }
-        // ★ 第 270 轮：复制进度 → 结果 同一张卡
-        final CardStack stack = new CardStack(this);
-        stack.replace(Trans.get(this, R.string.mods_copy_progress_title),
-                Trans.get(this, R.string.mods_copy_progress_fmt, count, toSlot));
-        new Thread(new Runnable() {
-            @Override public void run() {
-                Mods.PackResult pr = null;
-                String err = null;
-                try {
-                    pr = Mods.copyMods(ModsActivity.this, from, to, false, Mods.trashDirOf(ModsActivity.this));
-                } catch (Throwable t) {
-                    // ★ 2026-10-06（第 115 轮第五批）：弹窗正文翻白话（系统 errno 才翻），原文进日志
-                    android.util.Log.w("MDTLauncher", "mods op failed", t);
-                    err = Util.ioReason(ModsActivity.this, t);
-                }
-                final Mods.PackResult fpr = pr;
-                final String fe = err;
-                runOnUiThread(new Runnable() {
-                    @Override public void run() {
-                        // ★ 标题按结局给：这里是**结果**（可能成功、也可能整批失败）
-                        stack.replace(Trans.get(ModsActivity.this, R.string.mods_copy_result_title),
-                                fe != null ? fe : fpr.report(ModsActivity.this), closeBtn(stack));
-                        rescan();
-                    }
-                });
-            }
-        }, "mod-copy").start();
-    }
+    // 跨槽复制（第 453 轮）走 `SlotCopyUi` —— 与存档 / 地图 / 蓝图三页同一套流程：
+    // 勾选条目 → 选目标槽 → 确认 → 后台复制 → 结果。原来这里那份「整套复制」的实现并进了
+    // `SlotCopy`（同名跳过、`.part` + 长度校验、只判写入目标那道门禁）。
 
     /** 弹窗三件套里的 alert（与 SlotsActivity / MainActivity 同名同形，别各写一份）。
      *  ★ 2026-10-04 起在这里挡"已销毁的 Activity"：导入模组是几十秒的后台任务，
@@ -1061,9 +957,6 @@ public class ModsActivity extends BaseActivity
                     mFailNote.setVisibility(View.GONE);
                 }
             }
-        }
-        if (mCopySub != null) {
-            mCopySub.setText(Trans.get(ModsActivity.this, R.string.mods_act_copy_sub_fmt, mSlot));
         }
         if (mDetail != null) {
             // ★ 2026-11-23（第 418 轮，用户「整槽跳过却说正常启动」）：

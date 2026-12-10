@@ -53,7 +53,7 @@ ENTRIES = [
     ("Mods.java", "setEnabledAll", "mods enable/disable all"),
     ("Mods.java", "setEnabled", "mod toggle"),
     ("Mods.java", "importPackage", "mod package import"),
-    ("Mods.java", "copyMods", "mods copy"),
+    ("SlotCopy.java", "copyFiles", "cross-slot copy (all 4 kinds)"),
     ("Mods.java", "deleteToTrash", "mods delete"),
     ("Msav.java", "stage", "save import (stage)"),
     ("Msav.java", "commit", "save import (commit)"),
@@ -93,7 +93,8 @@ DELETION_BASELINE = {
     "Data.java": 6,
     "Importer.java": 2,
     "MapFiles.java": 12,
-    "Mods.java": 8,
+    # 2026-12-10（第 453 轮）：`copyMods` 并进 `SlotCopy` ⇒ 那两处 deleteTree 跟着搬走，8 → 6。
+    "Mods.java": 6,
     # 2026-11-20：补丁 v2 的整包导入多两个 deleteTree（临时目录的"先清 + finally 清"），
     # 与 v1 导入同款；都是临时件，不触碰补丁库正式目录 ⇒ 复核后 4 → 6。
     "Patches.java": 6,
@@ -102,6 +103,9 @@ DELETION_BASELINE = {
     # 2026-11-24（第 425 轮）：归档槽进槽页时清掉 `cache/` `tmp/` 可再生产物（老归档在
     # 归档时没删，sizeTree 会把它算进「各槽内容」）—— 只碰这两个目录，不是内容。
     "SlotArchive.java": 1,
+    # 2026-12-10（第 453 轮）：跨槽复制的唯一实现 —— 两处 `deleteTree(part)` 都是清自己的
+    # 半成品（`.part`），不碰任何正式文件。
+    "SlotCopy.java": 2,
     "SlotOps.java": 1,
     "SlotWrite.java": 1,
     "Trash.java": 8,

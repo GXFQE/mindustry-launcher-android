@@ -221,6 +221,13 @@ public class BlueprintsActivity extends BaseActivity {
                         promptExport();
                     }
                 });
+        // 跨槽复制（第 453 轮）：与另外三页同一行、同一个位置
+        Util.bindAction(root, R.id.row_bp_copy, R.drawable.ic_copy,
+                R.string.copy_act_title, R.string.copy_row_sub_bps, new Runnable() {
+                    @Override public void run() {
+                        SlotCopyUi.open(BlueprintsActivity.this, mSlot, SlotCopy.BLUEPRINTS);
+                    }
+                });
         // ★ 2026-10-11（第 129 轮）：**批量删除**（与地图页同一行、同一套判据，细则 REF §90.7）
         Util.bindAction(root, R.id.row_bp_del, R.drawable.ic_trash,
                 R.string.batch_del_row, R.string.batch_del_sub, new Runnable() {

@@ -59,7 +59,7 @@ public interface PluginApi {
      * <p>为什么要有这个常量：注释里的「当前 = N」运行期读不到，一个写 17、一个写 20 也没人发现；
      * 常量 + 断言才拦得住。</p>
      */
-    int DOC_VERSION = 53;
+    int DOC_VERSION = 54;
 
     // ══ 环境 ═══════════════════════════════════════════════════════════════
 
@@ -1263,6 +1263,85 @@ public interface PluginApi {
     /** 跳到某个条目的详情页（地图 / 存档 → 地图详情；蓝图 → 蓝图详情；模组 → 模组页）。 */
     void openItem(ItemInfo item);
 
+    // ── v54（第 453 轮）：跨槽复制 ────────────────────────────────────────
+    //
+    // 界面上的四个内容页（模组 / 存档 / 地图 / 蓝图）与"复制本槽设置到…"走的就是这一组
+    // —— 一处实现，插件调用的与用户点的是同一条路。全部先 {@code plan*}(只读)、后 {@code copy*}(动盘)：
+    // 危险动作拆成两段，是为了让插件（和自检）能在**动手之前**把数字断言掉。
+
+    /**
+     * **v54**：内容复制的计划 —— **不动任何文件**，只算"会写多少、目标已有多少同名、卡在哪"。
+     *
+     * @param fromSlot 源槽名；{@code null} / 空 ⇒ 当前槽；与目标同 ⇒ {@code same-slot}
+     * @param toSlot   目标槽名
+     * @param kind     {@link CopyPlan#KIND_MODS} / {@code SAVES} / {@code MAPS} / {@code BLUEPRINTS}；
+     *                 其它值 ⇒ {@code invalid}
+     * @param items    要复制的条目 —— 必须来自 {@code contents(fromSlot, kind)} 的
+     *                 {@code path}，宿主逐个复核"是不是源槽那一类目录的直接子项"；{@code null} ⇒
+     *                 整类（该槽这一类目录下的全部条目）。给了不认识的路径 ⇒ {@code invalid}
+     *                 （不静默丢掉：接口不该替插件猜它想复制什么）
+     * @return 非 null；{@code blocked} 为 {@link CopyPlan#BLOCKED_NO_SOURCE} /
+     *         {@code GAME_RUNNING} / {@code NOTHING} / {@code SAME_SLOT} / {@code INVALID}
+     *         时 {@code canApply()} 为 false
+     */
+    CopyPlan planSlotCopy(String fromSlot, String toSlot, String kind, List<ItemInfo> items);
+
+    /**
+     * **v54**：把 {@link #planSlotCopy} 说的事**真的做掉**（界面「复制到其他槽…」的同一个实现）。
+     *
+     * <p>同名不覆盖：目标已有同名条目的那几份**跳过**（换掉旧内容请走导入），所以这个动作
+     * 永远是"只增不改"。每份先写 {@code <name>.part}、长度校验通过才改名落地；一份失败就抛掉
+     * 那半份（只动它自己），**已经成功的不回滚** —— {@code CopyDone.failed} 会告诉插件有几份没成。
+     *
+     * <p>后台线程干活、回调回主线程；全程持有写门禁（目标槽有实例在跑 ⇒ {@code game-running}，
+     * 一个字节都不写）。回调里的 {@code bytes} 是**实际**写过去的字节数。
+     *
+     * @param items 与 {@link #planSlotCopy} 同一套口径（{@code null} = 整类）
+     * @param done  主线程回调；{@code copied} / {@code skipped} / {@code failed} 是份数
+     */
+    void copySlotContent(String fromSlot, String toSlot, String kind, List<ItemInfo> items,
+                         CopyDone done);
+
+    /**
+     * **v54**：游戏设置复制的计划（{@code settings.bin} 的键，**不动任何文件**）。
+     *
+     * <p>三档由宿主定死（与界面「复制设置」同源），插件只挑一档、不自己实现合并规则：
+     * <ul>
+     *   <li>{@link #SETTINGS_FILL}：只补目标缺的键，已有的键一律不动（那些键既不算 {@code write}
+     *       也不算 {@code skip}）；</li>
+     *   <li>{@link #SETTINGS_OVERWRITE}：源有的键全部覆盖写入，目标独有的键保留；</li>
+     *   <li>{@link #SETTINGS_REPLACE}：以源为准整段替换，目标独有的键被删（{@code remove} = 删几个）。</li>
+     * </ul>
+     * REPLACE 会动到目标槽里**用户自己的设置** ⇒ 宿主界面在这一档上会先问一句；插件自己负责
+     * 在动手前把 {@code remove} 给用户看（或者干脆只做 FILL）。
+     *
+     * <p>阻断：两槽版本不一致（版本级的 mod 开关不通用）⇒ {@code invalid}；目标槽是旧布局
+     * （还没生成过 {@code settings.bin}）且源槽也是 ⇒ {@code nothing}（无从对照）；目标槽有实例
+     * 在跑 ⇒ {@code game-running}；源槽不存在 ⇒ {@code not-found}；同槽 ⇒ {@code same-slot}。
+     *
+     * @param mode {@link #SETTINGS_FILL} / {@link #SETTINGS_OVERWRITE} / {@link #SETTINGS_REPLACE}
+     * @return 非 null；{@code write} / {@code skip} / {@code remove} 都是**键数**。
+     *         {@code skip} 是宿主按规则拒写的键数（进度 / 身份 / 上次启动那类黑名单），
+     *         不是"目标已有所以没动"的键数
+     */
+    CopyPlan planSettingsCopy(String fromSlot, String toSlot, int mode);
+
+    /**
+     * **v54**：执行 {@link #planSettingsCopy}。写之前宿主会把目标槽的设置备份一份（与界面同源），
+     * 写完回读校验；失败不留下半份。
+     *
+     * <p>回调里的 {@code copied} = 实际写进去的键数，{@code skipped} = 按档位跳过的键数，
+     * {@code failed} 只有"整次没成"时是 1，{@code bytes} 恒 0。
+     */
+    void copySettings(String fromSlot, String toSlot, int mode, CopyDone done);
+
+    /** 设置复制的档位：只补缺（不覆盖目标已有的键）。 */
+    int SETTINGS_FILL = 0;
+    /** 设置复制的档位：源有的键全部覆盖，目标独有的保留。 */
+    int SETTINGS_OVERWRITE = 1;
+    /** 设置复制的档位：以源为准整段替换（目标独有的键会被删）。 */
+    int SETTINGS_REPLACE = 2;
+
     // ══ 回调 ═══════════════════════════════════════════════════════════════
 
     /** 选完之后的回调（{@code index < 0} = 用户取消 / 弹不出来）。 */
@@ -1347,4 +1426,22 @@ public interface PluginApi {
 
     /** **v40**：{@link #showCard} 选了哪个按钮；{@code -1} = 没选（返回 / 点外面关掉）。 */
     interface Card { void onCard(int index); }
+
+    /**
+     * **v54**：跨槽复制的结果 —— {@link #copySlotContent} / {@link #copySettings} 共用。
+     *
+     * <p>三个数分开报（与界面同一套口径）：{@code copied} 真落地、{@code skipped} 目标已有所以没动、
+     * {@code failed} 试了没成（那些半成品已经被清掉）。成功的那些**不回滚** —— 复制过一半时报
+     * {@code result.ok == false} 只会让人以为一份没成。
+     */
+    interface CopyDone {
+        /**
+         * @param result  {@code ok == true} ⇔ {@code failed == 0}
+         * @param copied  成功份数 / 键数
+         * @param skipped 跳过份数 / 键数
+         * @param failed  失败份数（设置复制整次失败时为 1）
+         * @param bytes   实际写过去的字节数（设置复制恒 0）
+         */
+        void onDone(Result result, int copied, int skipped, int failed, long bytes);
+    }
 }

@@ -736,7 +736,7 @@ public final class Mods {
      * 导入 / 复制的结果（人读报告 + 机器可判字段，界面与 dev 口共用一处）。
      */
     public static final class PackResult {
-        // ── ★ 错误码（P3，2026-10-05）：`importPackage` / `copyMods` **没有 Context**（12 处调用）
+        // ── ★ 错误码（P3，2026-10-05）：`importPackage` **没有 Context**（12 处调用）
         //   而 `report()` 就是弹窗正文 ⇒ 走「码 + 参数」，文案在 `ModsText.packReason` 里取。
         //   ⚠️ `error` **一个字都不动**（dev 报告 / 自检看它）。
         //   ⚠️ **第一层不许夹带"原因"**（异常原文 / `metaReason` 诊断）；中性参数（路径/文件名）可以。
@@ -970,93 +970,7 @@ public final class Mods {
         }
     }
 
-    /**
-     * ★ **把一个槽的模组整套复制到另一个槽**（F13 目标里的"跨槽模组视图"那一半）。
-     *
-     * ⚠️ 两条口径（都是有意的）：
-     *  ① **复制 `mods/` 下的全部顶层条目**（跳过 `.part` / `.tmp` / 点开头），
-     *     **不是只复制"能加载的模组包"** —— 因为游戏的模组配置就放在
-     *     `mods/<模组名>/config.json`（`Mods.getConfigFolder`：`modDirectory.child(load.name)`），
-     *     那些目录**没有 meta 文件**、按"候选模组"的口径会被漏掉。这正是 F19 那条教训：
-     *     "凡是我们没法重造的用户数据都要带上"，而它没法靠枚举实现。
-     *  ② **不复制启停状态**：那是目标槽 `settings.bin` 里的键（本次一个字都不写）⇒
-     *     复制过去的模组在目标槽按"键不存在 = 默认启用"生效。要在界面上说清楚。
-     */
-    public static PackResult copyMods(Context ctx, File fromDir, File toDir, boolean overwrite,
-                                      File trashDir) {
-        PackResult r = new PackResult();
-        if (fromDir == null || !fromDir.isDirectory()) {
-            r.fail(PackResult.P_COPY_NO_SRC, "源槽没有 mods/ 目录", null);
-            return r;
-        }
-        if (toDir == null) {
-            r.fail(PackResult.P_COPY_NO_DST, "拿不到目标槽的 mods/ 目录", null);
-            return r;
-        }
-        if (fromDir.getAbsolutePath().equals(toDir.getAbsolutePath())) {
-            r.fail(PackResult.P_COPY_SAME, "源槽与目标槽是同一个", null);
-            return r;
-        }
-        // 2026-11-12（第 362 轮）：**只判写入目标**（源槽只是读 —— 不变式②：读放行）。
-        if (WriteGate.blockedForDir(ctx, toDir)) {
-            r.fail(PackResult.P_GAME_RUNNING, "game-running", null);
-            return r;
-        }
-        File[] kids = fromDir.listFiles();
-        if (kids == null) {
-            r.fail(PackResult.P_COPY_UNREADABLE, "读不到源槽 mods/ 的内容", null);
-            return r;
-        }
-        if (!toDir.exists() && !toDir.mkdirs()) {
-            r.fail(PackResult.P_MKDIR, "建目录失败：" + toDir.getAbsolutePath(),
-                    toDir.getAbsolutePath());
-            return r;
-        }
-        List<File> sorted = new ArrayList<>();
-        Collections.addAll(sorted, kids);
-        Collections.sort(sorted, new java.util.Comparator<File>() {
-            @Override public int compare(File a, File b) {
-                return a.getName().compareToIgnoreCase(b.getName());
-            }
-        });
-        for (File f : sorted) {
-            if (Data.contentSkipped(f)) continue;       // .part / .tmp / 点开头
-            File dst = new File(toDir, f.getName());
-            if (dst.exists() && !overwrite) {
-                r.skipped.add(f.getName());
-                continue;
-            }
-            File part = new File(toDir, f.getName() + ".part");
-            try {
-                Data.deleteTree(part);
-                if (f.isDirectory()) {
-                    if (!part.mkdirs()) throw new java.io.IOException(Trans.get(ctx, R.string.mods_err_tmp_mkdir));
-                    copyTree(ctx, f, part);
-                } else {
-                    Util.copyFile(f, part);
-                    if (part.length() != f.length()) {
-                        throw new java.io.IOException(Trans.get(ctx, R.string.mods_err_copy_bytes_fmt,
-                                f.getName() + ": " + part.length() + " ≠ " + f.length()));
-                    }
-                }
-                place(ctx, part, dst, overwrite, trashDir);
-                r.copied.add(f.getName());
-                // ⚠️ 别对**文件**用 `Data.sizeTree` —— 它内部 `listFiles()` 对文件返回 null ⇒ 恒 0
-                //   （自检没抓到，是设备上那行"复制完成：20 项，61 B"露的马脚：61 B 只可能是那个目录模组）
-                r.copiedBytes += f.isDirectory() ? Data.sizeTree(dst) : dst.length();
-            } catch (Throwable t) {
-                Data.deleteTree(part);
-                r.failedList.add(f.getName() + "：" + t.getMessage());
-            }
-        }
-        r.ok = r.failedList.isEmpty();
-        if (!r.ok && r.copied.isEmpty() && r.skipped.isEmpty()) {
-            r.fail(PackResult.P_COPY_NOTHING, "一项都没复制成功", null);
-        }
-        return r;
-    }
-
-    /** 递归复制一棵树（只用于跨槽复制；不做 `.part` 命名 —— 那是外层的事） */
+    /** 递归复制一棵树（跨槽复制 / 替换时挪中转站的跨卷兜底；`.part` 命名归调用方管） */
     private static void copyTree(Context ctx, File src, File dst) throws java.io.IOException {
         File[] kids = src.listFiles();
         if (kids == null) return;

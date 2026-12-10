@@ -5,7 +5,7 @@ import android.view.View;
 import android.widget.Toast;
 
 /**
- * 7.3c 的界面：槽页 ⋮ → 从其他槽复制设置。
+ * 7.3c 的界面：槽页 ⋮ → 复制本槽设置到另一个槽。
  *
  * <p>三档沿用 {@link SlotWrite}（更新 / 补齐 / 覆盖），但**文案是设置版**：
  * 整槽导入那句说的是“文件”，这里说的是“键”，不能直接套。
@@ -20,38 +20,43 @@ final class SettingsCopyUi {
 
     private SettingsCopyUi() {}
 
-    static void open(final Activity a, final Data.Slot target, final SlotOps.Host host) {
-        if (a == null || target == null) return;
-        // ★ 第 425 轮：归档槽是空的 —— 目标槽没有设置可写、源槽没有设置可读（settings.bin 在快照里）
-        if (SlotArchive.isArchived(a, target.name)) {
-            toast(a, R.string.slot_err_already_archived);
+    /**
+     * 入口：槽页 ⋮ → 「复制本槽设置到…」。
+     *
+     * <p>★ 第 453 轮翻方向（用户：「有的按钮在源槽有的在目标槽」）：现在和另外四条复制一样，
+     * 都是**从当前槽出发**，所以参数是这个槽本身（源），目标由用户当场选。</p>
+     */
+    static void open(final Activity a, final Data.Slot source, final SlotOps.Host host) {
+        if (a == null || source == null) return;
+        // 归档槽的设置已经在快照里、槽本体是空的 ⇒ 没有设置可读（源）也没什么可写（目标）
+        if (SlotArchive.isArchived(a, source.name)) {
+            toast(a, R.string.slot_copy_src_archived);
             return;
         }
-        // 2026-11-12（第 359 轮）：这一步只是**读两个槽的 settings.bin**（不变式②：读一律放行），
-        // 写门禁挪到真正落盘的 doCopy（按目标槽判，见 WriteGate）。
-        SlotOps.pickSlot(null, a, R.string.settings_copy_pick_source, target.name, true,
+        // 这一步只**读**两个槽的 settings.bin（读一律放行）；写门禁在真正落盘的 doCopy（按目标槽判）。
+        SlotOps.pickSlot(null, a, R.string.settings_copy_pick_target, source.name, true, source.name,
                 new SlotOps.SlotPick2() {
-                    @Override public void onPicked(CardStack stack, String source) {
-                        if (source == null || source.equals(target.name)) {
+                    @Override public void onPicked(CardStack stack, String target) {
+                        if (target == null || target.equals(source.name)) {
                             toast(a, R.string.settings_copy_same_slot);
                             return;
                         }
-                        if (SlotArchive.isArchived(a, source)) {
-                            toast(a, R.string.slot_copy_src_archived);
+                        if (SlotArchive.isArchived(a, target)) {
+                            toast(a, R.string.settings_copy_dst_archived);
                             return;
                         }
-                        showMode(stack, a, target, source, host);
+                        showMode(stack, a, target, source.name, host);
                     }
                 });
     }
 
     private static void showMode(final CardStack stack, final Activity a,
-                                 final Data.Slot target, final String source,
+                                 final String target, final String source,
                                  final SlotOps.Host host) {
         View form = a.getLayoutInflater().inflate(R.layout.dialog_slot_mode, null);
         final SlotModes modes = SlotModes.bind(a, form, true);
 
-        stack.push(Trans.get(a, R.string.settings_copy_title_fmt, target.name),
+        stack.push(Trans.get(a, R.string.settings_copy_title_fmt, target),
                 CardStack.wrap(a, form),
                 new CardStack.Btn(Trans.get(a, R.string.cancel), new Runnable() {
                     @Override public void run() { stack.dismiss(); }
@@ -65,11 +70,11 @@ final class SettingsCopyUi {
     }
 
     private static void showPreview(final CardStack stack, final Activity a,
-                                    final Data.Slot target, final String source,
+                                    final String target, final String source,
                                     final int mode, final SlotOps.Host host) {
         final SettingsCopy.Plan plan;
         try {
-            plan = SettingsCopy.plan(a, source, target.name, mode);
+            plan = SettingsCopy.plan(a, source, target, mode);
         } catch (Throwable t) {
             finish(stack, a, R.string.settings_copy_failed_title,
                     Trans.get(a, R.string.settings_copy_failed_fmt, msg(t)));
@@ -108,15 +113,15 @@ final class SettingsCopyUi {
     }
 
     private static void doCopy(final CardStack stack, final Activity a,
-                               final Data.Slot target, final SettingsCopy.Plan plan,
+                               final String target, final SettingsCopy.Plan plan,
                                final SlotOps.Host host) {
-        if (WriteGate.blockedSlot(a, target.name)) {
+        if (WriteGate.blockedSlot(a, target)) {
             toast(a, R.string.settings_copy_game_running);
             return;
         }
         SettingsBin.Result r;
         try {
-            r = SettingsCopy.apply(a, target.name, plan);
+            r = SettingsCopy.apply(a, target, plan);
         } catch (Throwable t) {
             finish(stack, a, R.string.settings_copy_failed_title,
                     Trans.get(a, R.string.settings_copy_failed_fmt, msg(t)));

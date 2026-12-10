@@ -372,11 +372,11 @@
     <string name="slot_op_restore">恢复这一份…</string>
     <string name="slot_op_backup_delete">删掉这一份…</string>
     <string name="slot_op_rename">重命名此槽…</string>
-    <string name="slot_op_copy_settings">从其他槽复制设置…</string>
+    <string name="slot_op_copy_settings">复制本槽设置到…</string>
     <string name="slot_op_delete">删除此槽…</string>
 
     <!-- 7.3c：跨槽设置复制（全黑名单 + 槽导入三档） -->
-    <string name="settings_copy_pick_source">从哪个槽复制设置？</string>
+    <string name="settings_copy_pick_target">设置复制到哪个槽？</string>
     <string name="settings_copy_title_fmt">把设置复制到「%1$s」</string>
     <string name="settings_copy_mode_title">设置要怎么合？</string>
     <string name="settings_mode_update_hint">两边都有的键用源槽的值；只在这个槽里的键留着。</string>
@@ -396,6 +396,7 @@
     <string name="settings_copy_failed_noreason">没有写成功，也没有记录原因。</string>
     <string name="settings_copy_game_running">请先退出目标槽的游戏再复制设置。</string>
     <string name="settings_copy_same_slot">请选一个不同的槽。</string>
+    <string name="settings_copy_dst_archived">那个槽已归档，不能往里写设置。</string>
 
     <string name="new_slot_title">新建槽</string>
     <string name="new_slot_msg">槽是一套独立的游戏数据。给不同版本分配不同的槽，存档就不会互相覆盖。</string>
@@ -889,10 +890,10 @@
     <string name="pack_err_name_taken_fmt">这个槽的 mods/ 里已经有「%1$s」了 —— 替换会覆盖原文件，需要先确认</string>
     <string name="pack_err_not_a_mod">这个包不是游戏能加载的模组</string>
     <string name="pack_err_import_failed">导入时出错</string>
-    <string name="pack_err_copy_no_src">源槽没有 mods/ 目录</string>
-    <string name="pack_err_copy_no_dst">拿不到目标槽的 mods/ 目录</string>
+    <string name="pack_err_copy_no_src">源槽没有这一类内容的目录</string>
+    <string name="pack_err_copy_no_dst">拿不到目标槽的这个目录</string>
     <string name="pack_err_copy_same">源槽与目标槽是同一个</string>
-    <string name="pack_err_copy_unreadable">读不到源槽 mods/ 的内容</string>
+    <string name="pack_err_copy_unreadable">读不到源槽那个目录的内容</string>
     <string name="pack_err_copy_nothing">一项都没复制成功</string>
     <string name="mods_err_tmp_mkdir">建临时目录失败</string>
     <string name="mods_err_copy_bytes_fmt">复制出的字节数不符：%1$s</string>
@@ -2118,8 +2119,6 @@
     <!-- ══ F13 第三阶段：模组包导入 / 跨槽复制 ══════════════════════════════ -->
     <string name="mods_act_import_title">导入模组…</string>
     <string name="mods_act_import_sub">从本机选 .jar / .zip；可多选或整包 zip</string>
-    <string name="mods_act_copy_title">复制本槽模组到…</string>
-    <string name="mods_act_copy_sub_fmt">把「%1$s」的模组整套复制到另一个槽</string>
     <string name="chooser_pick_mod">选择模组包</string>
     <string name="mods_import_progress_title">导入模组包</string>
     <string name="mods_import_progress_fmt">正在把「%1$s」放进槽「%2$s」…</string>
@@ -2134,15 +2133,31 @@
     <string name="mods_import_health_head">体检（插件）：</string>
     <string name="mods_import_health_ok">✅ 插件没发现会让它加载失败的问题（依赖 / 结构 / 版本 / 黑名单）。</string>
     <string name="batch_import_health_fmt">体检 · %1$s · %2$s</string>
-    <string name="mods_copy_pick_title">复制到哪个槽？</string>
-    <string name="mods_copy_no_target">只有这一个槽，没有可复制的目标</string>
-    <string name="mods_copy_confirm_title_fmt">复制到「%1$s」？</string>
-    <string name="mods_copy_confirm_msg_fmt">把「%1$s」的模组整套复制到「%2$s」：\n共 %3$d 项 · %4$s\n\n其中 %5$d 项目标槽已有，会跳过。\n启停状态不跟着复制。</string>
-    <string name="mods_copy_progress_fmt">正在把 %1$d 项复制到「%2$s」…</string>
-    <string name="mods_copy_progress_title">正在复制模组</string>
-    <string name="mods_copy_result_title">复制结果</string>
-    <string name="mods_copy_title_ok">开始复制</string>
-    <string name="mods_copy_blocked">游戏正在运行，现在复制会被它干扰。请先退出游戏。</string>
+    <!-- ══ 跨槽复制（第 453 轮）：四个内容页同一行、同一套流程 ═══════════════
+         勾选条目 → 选目标槽 → 确认 → 后台复制 → 结果。方向统一为「当前槽 → 另一个槽」；
+         目标槽有同名条目一律**跳过**（要替换走导入）。判据在 `SlotCopy` 一处。 -->
+    <string name="copy_act_title">复制到其他槽…</string>
+    <string name="copy_row_sub_mods">把本槽的模组复制到另一个槽（同名跳过）</string>
+    <string name="copy_row_sub_saves">把本槽的存档复制到另一个槽（同名跳过）</string>
+    <string name="copy_row_sub_maps">把本槽的地图复制到另一个槽（同名跳过）</string>
+    <string name="copy_row_sub_bps">把本槽的蓝图复制到另一个槽（同名跳过）</string>
+    <string name="copy_no_items">这个槽没有可复制的内容</string>
+    <string name="copy_pick_head_fmt">共 %1$d 份，勾选要复制的</string>
+    <string name="copy_btn_fmt">复制（%1$d 份）</string>
+    <string name="copy_pick_slot_title">复制到哪个槽？</string>
+    <string name="copy_confirm_title_fmt">复制到「%1$s」？</string>
+    <string name="copy_confirm_msg_fmt">复制 %1$d 份（共 %2$s）。\n目标槽已有同名的 %3$d 份，会跳过。</string>
+    <string name="copy_confirm_reject_fmt">勾选的 %1$d 份不在这个槽的清单里，已忽略。</string>
+    <string name="copy_ok">开始复制</string>
+    <string name="copy_progress_title">正在复制</string>
+    <string name="copy_progress_fmt">正在把 %1$d 份复制到「%2$s」…</string>
+    <string name="copy_result_title">复制结果</string>
+    <string name="copy_failed_title">复制失败</string>
+    <string name="copy_hint_fmt">这些内容已经在槽「%1$s」里，切过去就能看到。</string>
+    <string name="copy_blocked_running">目标槽的游戏正在运行，先退出再复制。</string>
+    <string name="copy_blocked_no_src">这个槽没有这一类内容。</string>
+    <string name="copy_blocked_nothing">勾选的条目在目标槽里都有同名，没有需要复制的。</string>
+    <string name="copy_blocked_invalid">这个选择无效。</string>
 
     <!--
       ══ F21 地图资源统计 ═════════════════════════════════════════════════════

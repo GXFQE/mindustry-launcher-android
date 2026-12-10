@@ -107,6 +107,7 @@ final class DevTools {
                 || intent.hasExtra("dev_cas_info")
                 || intent.hasExtra("dev_pkggc")
                 || intent.hasExtra("dev_start")
+                || intent.hasExtra("dev_pkg")
                 || intent.hasExtra("dev_compat")
                 || intent.hasExtra("dev_backup_restore")
                 || intent.hasExtra("dev_logs_export")
@@ -485,6 +486,11 @@ final class DevTools {
             devStart(intent.getStringExtra("dev_start"));
             return;
         }
+        // 起已安装包（验证：池内容按同一 APK 构建时，走包名这条入口）。
+        if (intent.hasExtra("dev_pkg")) {
+            devStartPkg(intent.getStringExtra("dev_pkg"), intent.getStringExtra("dev_slot"));
+            return;
+        }
         // 按条目 CAS（P1）：把 import/ 下的包收进对象池并写清单。
         // 用法：`--es dev_cas_ingest 1`（全部）或 `--es dev_cas_ingest v1607.apk`（单个）；
         //       `--es dev_cas_ingest 1 --es cas_on 0` 只入库不开开关。
@@ -615,7 +621,8 @@ final class DevTools {
                     try {
                         File from = new File(Data.dirOf(a, fromSlot), "mods");
                         File to = new File(Data.dirOf(a, toSlot), "mods");
-                        Mods.PackResult r = Mods.copyMods(a, from, to, ow2,
+                        Mods.PackResult r = SlotCopy.copyFiles(a,
+                                SlotCopy.listKind(from, SlotCopy.MODS), to, ow2,
                                 Mods.trashDirOf(a));
                         rep = "从 " + fromSlot + " 复制到 " + toSlot + "（覆盖 = " + ow2 + "）\n"
                                 + from.getAbsolutePath() + "\n" + to.getAbsolutePath() + "\n\n"
@@ -1518,6 +1525,27 @@ final class DevTools {
                 MainActivity.startVersion(a, e, null, null, null);
             }
         });
+    }
+
+
+    /**
+     * 起一个**已安装**的版本（`dev_start` 只认 `import:` 键，已装版本用这个）。
+     * 用法：`--es dev_pkg com.github.tinylake.mindustryX [--es dev_slot guard]`。
+     * 直接起 GameSlot（不 exported，同 UID 内部 startActivity），绕开实例的槽归档门 ——
+     * 只为验证，槽用独立名字，别碰用户槽。
+     */
+    private void devStartPkg(String pkg, String slotArg) {
+        String k = pkg == null ? "" : pkg.trim();
+        if (k.isEmpty()) {
+            reportDev("dev_pkg: 缺包名", "dev_pkg");
+            return;
+        }
+        String slot = slotArg == null || slotArg.trim().isEmpty() ? "guard" : slotArg.trim();
+        Intent i = new Intent(a, GameSlot.class);
+        i.putExtra("pkg", k);
+        i.putExtra("slot", slot);
+        a.startActivity(i);
+        reportDev("dev_pkg: " + k + " slot=" + slot, "dev_pkg");
     }
 
 
