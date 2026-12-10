@@ -69,6 +69,8 @@ public class TrashActivity extends BaseActivity {
     /** 当前分类（第 454 轮由单选改成多选；空 = 全部。同一列表里勾多个 = 或） */
     private final java.util.LinkedHashSet<Trash.Kind> mKinds =
             new java.util.LinkedHashSet<Trash.Kind>();
+    /** 类型这一维**是否在筛**：false = 全部（空选 = 一项都不留）。 */
+    private boolean mKindsOn;
     /** 搜索框与关键词（第 423 轮，用户：「我觉得需要给中转站也加上搜索」）；空 = 不筛 */
     private EditText mSearch;
     private String mQuery = "";
@@ -179,7 +181,7 @@ public class TrashActivity extends BaseActivity {
         List<Trash.Item> all = (mAll == null) ? new java.util.ArrayList<Trash.Item>() : mAll;
         // ★ 第 454 轮：分类多选之后，某一类可能刚被放回 / 删光 ⇒ 自动把它从筛选中摘掉，
         //   否则会出现"筛选行写着地图、列表却空着、而站里明明有别的东西"。
-        if (!mKinds.isEmpty()) {
+        if (mKindsOn) {
             java.util.Set<Trash.Kind> present = new java.util.HashSet<Trash.Kind>();
             for (Trash.Item it : all) present.add(it.kind);
             mKinds.retainAll(present);
@@ -188,7 +190,7 @@ public class TrashActivity extends BaseActivity {
         long bytes = 0;
         final boolean searching = !mQuery.trim().isEmpty();
         for (Trash.Item it : all) {
-            if ((mKinds.isEmpty() || mKinds.contains(it.kind)) && TrashText.matches(it, mQuery)) {
+            if ((!mKindsOn || mKinds.contains(it.kind)) && TrashText.matches(it, mQuery)) {
                 shown.add(it);
                 bytes += it.bytes;
             }
@@ -224,7 +226,7 @@ public class TrashActivity extends BaseActivity {
                                 : R.string.trash_filter_empty));
             }
         }
-        final boolean filtering = !mKinds.isEmpty() || searching;
+        final boolean filtering = mKindsOn || searching;
         if (mFiltered != null) {
             mFiltered.setVisibility(filtering ? View.VISIBLE : View.GONE);
             if (filtering) {
@@ -250,7 +252,8 @@ public class TrashActivity extends BaseActivity {
 
     /** 当前筛选的人话：「全部」/「地图 · 存档」（第 454 轮：多选之后按 filterOrder 的顺序拼）。 */
     private String kindsSummary() {
-        if (mKinds.isEmpty()) return Trans.get(TrashActivity.this, R.string.list_filter_all);
+        if (!mKindsOn) return Trans.get(TrashActivity.this, R.string.list_filter_all);
+        if (mKinds.isEmpty()) return Trans.get(TrashActivity.this, R.string.list_filter_none);
         java.util.List<String> parts = new java.util.ArrayList<String>();
         for (Trash.Kind k : TrashText.filterOrder()) {
             if (mKinds.contains(k)) parts.add(TrashText.kindLabel(TrashActivity.this, k));
@@ -310,7 +313,7 @@ public class TrashActivity extends BaseActivity {
                     TrashText.kindLabel(this, k), countOf(all, k)));
             cb.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
             cb.setPadding(0, dp(6), 0, dp(6));
-            cb.setChecked(mKinds.contains(k));
+            cb.setChecked(!mKindsOn || mKinds.contains(k));
             checks[i] = cb;
             box.addView(cb);
         }
@@ -332,6 +335,8 @@ public class TrashActivity extends BaseActivity {
                         for (int i = 0; i < checks.length; i++) {
                             if (checks[i] != null && checks[i].isChecked()) mKinds.add(kinds.get(i));
                         }
+                        mKindsOn = mKinds.size() < kinds.size();
+                        if (!mKindsOn) mKinds.clear();
                         render();
                     }
                 })

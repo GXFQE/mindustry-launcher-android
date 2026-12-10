@@ -75,6 +75,7 @@ public class ModsActivity extends BaseActivity
     private static final String STATE_ONLY = "mdt-mods-only";
     /** 一档⑤：类型筛选也要活过转屏（同 STATE_ONLY 那条教训） */
     private static final String STATE_TYPE = "mdt-mods-type";
+    private static final String STATE_TYPE_ON = "mdt-mods-type-on";
     /** SAF 请求码（导入模组包） */
     private static final int REQ_MOD_IMPORT = 61;
 
@@ -105,6 +106,8 @@ public class ModsActivity extends BaseActivity
      * 判据 = `Mods.matchesType`。
      */
     private int mType = Mods.TYPE_ANY;
+    /** 类型这一维**是否在筛**：false = 全部（空选 = 一项都不留）。 */
+    private boolean mTypeOn;
     private EditText mSearch;
     private TextView mFiltered;
 
@@ -225,6 +228,7 @@ public class ModsActivity extends BaseActivity
             mSort = savedInstanceState.getInt(STATE_SORT, Mods.SORT_NAME);
             mOnlyProblems = savedInstanceState.getBoolean(STATE_ONLY, false);
             mType = savedInstanceState.getInt(STATE_TYPE, Mods.TYPE_ANY);
+            mTypeOn = savedInstanceState.getBoolean(STATE_TYPE_ON, false);
         }
         buildUi();
         rescan();
@@ -238,6 +242,7 @@ public class ModsActivity extends BaseActivity
         outState.putInt(STATE_SORT, mSort);
         outState.putBoolean(STATE_ONLY, mOnlyProblems);
         outState.putInt(STATE_TYPE, mType);
+        outState.putBoolean(STATE_TYPE_ON, mTypeOn);
     }
 
     @Override
@@ -1035,18 +1040,20 @@ public class ModsActivity extends BaseActivity
             all.add(m);
             sts.add(null);                                // 读不出元数据 ⇒ 没有「游戏里的状态」
         }
-        List<Mods.Info> shown = Mods.filterAndSort(all, mQuery, mSort, mOnlyProblems, mType,
+        List<Mods.Info> shown = Mods.filterAndSort(all, mQuery, mSort, mOnlyProblems,
+                mTypeOn ? mType : Mods.TYPE_ANY,
                 sts.toArray(new Mods.State[0]));
+        if (mTypeOn && mType == Mods.TYPE_ANY) shown = new java.util.ArrayList<Mods.Info>();
         // v25：插件注入的筛选 / 排序 —— 结果在「筛选与排序」里选中那一刻就算好了（缓存在字段里），
         // 这里只做纯内存的过滤与排名，别把插件调用塞进每次 rebuild（打字搜索会卡）。
         // ★ 判据与应用只有一处（`PluginPicks`，四个列表页共用）；本页只回答"一条模组是什么身份"。
         shown = PluginPicks.applyFilters(shown, mPluginFilters, MOD_ID);
         shown = PluginPicks.applySort(shown, mPluginSortIds, MOD_ID);
         mShown = shown;
-        boolean filtering = mOnlyProblems || mType != Mods.TYPE_ANY || !mQuery.trim().isEmpty()
+        boolean filtering = mOnlyProblems || mTypeOn || !mQuery.trim().isEmpty()
                 || mSort != Mods.SORT_NAME || !mPluginFilters.isEmpty();
         // 第 286 轮：登记"这一屏看得见的"（插件的勾选页拿它当默认勾选；只认筛选，排序不算）
-        boolean narrowed = mOnlyProblems || mType != Mods.TYPE_ANY
+        boolean narrowed = mOnlyProblems || mTypeOn
                 || !mQuery.trim().isEmpty() || !mPluginFilters.isEmpty();
         java.util.List<String> viewIds = new java.util.ArrayList<String>(shown.size());
         for (Mods.Info one : shown) viewIds.add(MOD_ID.idOf(one));
@@ -1201,9 +1208,12 @@ public class ModsActivity extends BaseActivity
         // 类型是多值维度（同一维度内是"或"）：勾选框只管开/关，挑哪几类走「详情」。
         d.filter(Trans.get(this, R.string.list_filter_row_fmt,
                         Trans.get(this, R.string.list_type_title), typeLabel()),
-                mType != Mods.TYPE_ANY, new FilterDialog.Toggle() {
+                mTypeOn, new FilterDialog.Toggle() {
                     @Override public void apply(boolean checked) {
-                        if (!checked) mType = Mods.TYPE_ANY;
+                        if (!checked) {
+                            mTypeOn = false;
+                            mType = Mods.TYPE_ANY;
+                        }
                     }
                 }, new Runnable() {
                     @Override public void run() { pickTypes(); }
@@ -1230,7 +1240,8 @@ public class ModsActivity extends BaseActivity
 
     /** 类型那一行现在显示什么（第 294 轮：「全部」/「有 Java 代码、有脚本」）。 */
     private String typeLabel() {
-        if (mType == Mods.TYPE_ANY) return Trans.get(ModsActivity.this, R.string.list_filter_all);
+        if (!mTypeOn) return Trans.get(ModsActivity.this, R.string.list_filter_all);
+        if (mType == Mods.TYPE_ANY) return Trans.get(ModsActivity.this, R.string.list_filter_none);
         java.util.List<String> parts = new java.util.ArrayList<String>();
         if ((mType & Mods.TYPE_JAVA) == Mods.TYPE_JAVA) {
             parts.add(Trans.get(ModsActivity.this, R.string.mods_filter_type_java));
@@ -1254,7 +1265,7 @@ public class ModsActivity extends BaseActivity
         boolean[] preset = new boolean[values.length];
         for (int i = 0; i < values.length; i++) {
             titles[i] = Trans.get(ModsActivity.this, textRes[i]);
-            preset[i] = (mType & values[i]) == values[i];
+            preset[i] = !mTypeOn || (mType & values[i]) == values[i];
         }
         BatchIo.pickFilter(this, R.string.list_type_title, titles, preset,
                 R.string.list_filter_ok_fmt, true, new BatchIo.OnPick() {
@@ -1265,6 +1276,8 @@ public class ModsActivity extends BaseActivity
                                 if (i != null && i >= 0 && i < values.length) mask |= values[i];
                             }
                         }
+                        int allTypes = Mods.TYPE_JAVA | Mods.TYPE_JS | Mods.TYPE_DATA;
+                        mTypeOn = mask != allTypes;
                         mType = mask;
                         rebuildList();
                     }

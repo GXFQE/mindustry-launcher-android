@@ -25,9 +25,9 @@ import java.util.List;
  * <p>两种行型都由宿主画：普通行 = 单选圈 / 方块 + 文字；带详情行 = 再多一个右侧「详情」按钮。
  * 插件只声明「这行是不是带详情」以及「点详情做什么」，不画控件。</p>
  *
- * <p>★ 点「详情」先关框、等框真的关掉再回调（第 455c 轮真机踩过：dismiss 后立刻跑，
- * 插件那边的第二级会和正在消失的窗口抢焦点，偶发弹不出来）。「确定」同理：先收集、关框、
- * 再一起提交 —— 排序与勾选在同一个回调里生效。</p>
+ * <p>★ 点「详情」、或点一行**带详情的排序**（第 457 轮），就地开第二级而**不关这张框** ——
+ * 二级页叠在上面，返回键回来还是这张框。带详情的排序由第二级自己应用，「确定」时不再提交它，
+ * 免得同一档再跑一遍插件。</p>
  */
 final class FilterDialog {
 
@@ -42,6 +42,10 @@ final class FilterDialog {
     private final List<Runnable> radioOn = new ArrayList<Runnable>();
     private final List<CheckBox> checks = new ArrayList<CheckBox>();
     private final List<Toggle> checkOn = new ArrayList<Toggle>();
+    /** 每个排序行对应的「详情」；null = 普通行。选中带详情的行时就地开第二级，**不关这张框**。 */
+    private final List<Runnable> radioDetail = new ArrayList<Runnable>();
+    /** 建框时每个勾选框的初值：确定时只提交**用户真改过**的那些 —— 详情页在框没关时改过的状态不能被旧显示值覆盖。 */
+    private final List<Boolean> checkInit = new ArrayList<Boolean>();
     private Runnable after;
     private Runnable pending;
     private AlertDialog dialog;
@@ -97,9 +101,11 @@ final class FilterDialog {
                 for (int i = 0; i < radios.size(); i++) {
                     radios.get(i).setChecked(i == self);
                 }
+                if (detail != null) detail.run();
             }
         });
         radios.add(rb);
+        radioDetail.add(detail);
         radioOn.add(onSelect);
         box.addView(row(rb, detail));
         return this;
@@ -118,6 +124,7 @@ final class FilterDialog {
         cb.setPadding(0, dp(6), 0, dp(6));
         cb.setChecked(checked);
         checks.add(cb);
+        checkInit.add(Boolean.valueOf(checked));
         checkOn.add(onToggle);
         box.addView(row(cb, detail));
         return this;
@@ -145,15 +152,18 @@ final class FilterDialog {
                             }
                         }
                         final int radio = picked;
+                        final boolean viaDetail = radio >= 0 && radio < radioDetail.size()
+                                && radioDetail.get(radio) != null;
                         pending = new Runnable() {
                             @Override public void run() {
-                                if (radio >= 0 && radio < radioOn.size()) {
+                                if (!viaDetail && radio >= 0 && radio < radioOn.size()) {
                                     Runnable r = radioOn.get(radio);
                                     if (r != null) r.run();
                                 }
                                 for (int i = 0; i < checks.size(); i++) {
                                     Toggle t = checkOn.get(i);
-                                    if (t != null) t.apply(checks.get(i).isChecked());
+                                    boolean now = checks.get(i).isChecked();
+                                    if (t != null && now != checkInit.get(i).booleanValue()) t.apply(now);
                                 }
                                 if (after != null) after.run();
                             }

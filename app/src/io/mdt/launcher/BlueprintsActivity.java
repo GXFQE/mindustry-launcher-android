@@ -75,6 +75,7 @@ public class BlueprintsActivity extends BaseActivity {
     private static final String STATE_ONLY = "mdt-bp-only";
     /** ★ 2026-10-11：新加的**来源筛**（`Blueprints.FROM_ANY` = 不筛）也要跟着转屏活下来 */
     private static final String STATE_SRC = "mdt-bp-src";
+    private static final String STATE_SRC_ON = "mdt-bp-src-on";
     private String mQuery = "";
     private int mSort = ListQuery.SORT_NAME;
     private boolean mOnlyProblems;
@@ -84,6 +85,8 @@ public class BlueprintsActivity extends BaseActivity {
      * 用户 2026-10-28：「宿主三个选项其实应该也能多选」。
      */
     private final java.util.LinkedHashSet<Integer> mSrcs = new java.util.LinkedHashSet<Integer>();
+    /** 来源这一维**是否在筛**：false = 全部（空选 = 一项都不留）。 */
+    private boolean mSrcOn;
     /**
      * 第 292 轮：插件注入的**筛选**（key → 它放行的身份，**可以多条同时生效**，「且」的关系）。
      *
@@ -160,6 +163,7 @@ public class BlueprintsActivity extends BaseActivity {
             for (int s = Blueprints.FROM_SLOT; s <= Blueprints.FROM_MOD; s++) {
                 if ((srcMask & (1 << s)) != 0) mSrcs.add(Integer.valueOf(s));
             }
+            mSrcOn = b.getBoolean(STATE_SRC_ON, false);
         }
 
         View root = getLayoutInflater().inflate(R.layout.activity_blueprints, null);
@@ -388,6 +392,7 @@ public class BlueprintsActivity extends BaseActivity {
         out.putInt(STATE_SORT, mSort);
         out.putBoolean(STATE_ONLY, mOnlyProblems);
         out.putInt(STATE_SRC, srcMask());
+        out.putBoolean(STATE_SRC_ON, mSrcOn);
     }
 
     /**
@@ -402,7 +407,7 @@ public class BlueprintsActivity extends BaseActivity {
         if (mList == null || mItems == null) return;
         mShown = Blueprints.filterAndSort(mItems, mQuery, mSort, mOnlyProblems, Blueprints.FROM_ANY);
         // 第 293 轮：来源**可多选**（任一命中）；空 = 全部来源。排在搜索/排序之后，只收窄不改次序。
-        if (!mSrcs.isEmpty()) {
+        if (mSrcOn) {
             java.util.List<Blueprints.Item> kept = new java.util.ArrayList<Blueprints.Item>(mShown.size());
             for (Blueprints.Item one : mShown) {
                 if (ListQuery.sourceKept(one.from, mSrcs)) kept.add(one);
@@ -413,10 +418,10 @@ public class BlueprintsActivity extends BaseActivity {
         mShown = PluginPicks.applyFilters(mShown, mPluginFilters, BP_ID);
         mShown = PluginPicks.applySort(mShown, mPluginSortIds, BP_ID);
         boolean filtering = ListQuery.filtering(mQuery, mSort, mOnlyProblems,
-                ListQuery.SORT_NAME, !mSrcs.isEmpty()) || !mPluginFilters.isEmpty();
+                ListQuery.SORT_NAME, mSrcOn) || !mPluginFilters.isEmpty();
         // 第 286 轮：登记"这一屏看得见的"（插件的勾选页拿它当默认勾选；只认筛选，排序不算）
         boolean narrowed = !mQuery.trim().isEmpty() || mOnlyProblems
-                || !mSrcs.isEmpty() || !mPluginFilters.isEmpty();
+                || mSrcOn || !mPluginFilters.isEmpty();
         java.util.List<String> viewIds = new java.util.ArrayList<String>(mShown.size());
         for (Blueprints.Item one : mShown) viewIds.add(BP_ID.idOf(one));
         PluginPicks.noteView(Extensions.PAGE_BLUEPRINTS, mSlot, viewIds, narrowed);
@@ -528,8 +533,13 @@ public class BlueprintsActivity extends BaseActivity {
                 });
         d.filter(Trans.get(this, R.string.list_filter_row_fmt,
                         Trans.get(this, R.string.list_src_title), srcLabel()),
-                !mSrcs.isEmpty(), new FilterDialog.Toggle() {
-                    @Override public void apply(boolean checked) { if (!checked) mSrcs.clear(); }
+                mSrcOn, new FilterDialog.Toggle() {
+                    @Override public void apply(boolean checked) {
+                        if (!checked) {
+                            mSrcOn = false;
+                            mSrcs.clear();
+                        }
+                    }
                 }, new Runnable() {
                     @Override public void run() { pickSources(); }
                 });
@@ -549,7 +559,8 @@ public class BlueprintsActivity extends BaseActivity {
 
     /** 来源那一行现在显示什么（第 294 轮：「全部」/「本槽、模组自带」）。 */
     private String srcLabel() {
-        if (mSrcs.isEmpty()) return Trans.get(BlueprintsActivity.this, R.string.list_filter_all);
+        if (!mSrcOn) return Trans.get(BlueprintsActivity.this, R.string.list_filter_all);
+        if (mSrcs.isEmpty()) return Trans.get(BlueprintsActivity.this, R.string.list_filter_none);
         java.util.List<String> parts = new java.util.ArrayList<String>();
         if (mSrcs.contains(Integer.valueOf(Blueprints.FROM_SLOT))) {
             parts.add(Trans.get(BlueprintsActivity.this, R.string.list_src_slot));
@@ -569,7 +580,7 @@ public class BlueprintsActivity extends BaseActivity {
         for (int i = 0; i < values.length; i++) {
             titles[i] = Trans.get(BlueprintsActivity.this,
                     i == 0 ? R.string.list_src_slot : R.string.list_src_mod);
-            preset[i] = mSrcs.contains(Integer.valueOf(values[i]));
+            preset[i] = !mSrcOn || mSrcs.contains(Integer.valueOf(values[i]));
         }
         BatchIo.pickFilter(this, R.string.list_src_title, titles, preset,
                 R.string.list_filter_ok_fmt, true, new BatchIo.OnPick() {
@@ -582,6 +593,8 @@ public class BlueprintsActivity extends BaseActivity {
                                 }
                             }
                         }
+                        mSrcOn = mSrcs.size() < values.length;
+                        if (!mSrcOn) mSrcs.clear();
                         rebuildList();
                     }
                 });

@@ -2387,6 +2387,7 @@
     <string name="list_filter_row_fmt">%1$s：%2$s</string>
     <string name="list_filter_pair_fmt">%1$s、%2$s</string>
     <string name="list_filter_all">全部</string>
+    <string name="list_filter_none">未选</string>
     <string name="list_filter_ok_fmt">确定（%1$d）</string>
     <string name="list_src_title">来源</string>
     <string name="list_type_title">类型</string>

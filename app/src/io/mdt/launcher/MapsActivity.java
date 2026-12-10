@@ -104,6 +104,7 @@ public class MapsActivity extends BaseActivity {
     private static final String STATE_ONLY = "mdt-maps-only";
     /** ★ 2026-10-11：新加的**来源筛**（`Maps.FROM_ANY` = 不筛）也要跟着转屏活下来 */
     private static final String STATE_SRC = "mdt-maps-src";
+    private static final String STATE_SRC_ON = "mdt-maps-src-on";
     private String mQuery = "";
     private int mSort = ListQuery.SORT_NAME;
     private boolean mOnlyProblems;
@@ -113,6 +114,8 @@ public class MapsActivity extends BaseActivity {
      * 用户 2026-10-28：「宿主三个选项其实应该也能多选」—— 插件筛选已经能叠，来源也不该只有一个。
      */
     private final java.util.LinkedHashSet<Integer> mSrcs = new java.util.LinkedHashSet<Integer>();
+    /** 来源这一维**是否在筛**：false = 全部（空选不再等于全部，空选 = 一项都不留）。 */
+    private boolean mSrcOn;
     /**
      * 第 292 轮：插件注入的**筛选**（key → 它放行的身份，**可以多条同时生效**，「且」的关系）。
      *
@@ -190,7 +193,9 @@ public class MapsActivity extends BaseActivity {
             int srcMask = b.getInt(STATE_SRC, 0);
             for (int s = Maps.FROM_SLOT; s <= Maps.FROM_MOD; s++) {
                 if ((srcMask & (1 << s)) != 0) mSrcs.add(Integer.valueOf(s));
-            }        }
+            }
+            mSrcOn = b.getBoolean(STATE_SRC_ON, false);
+        }
         setTitle(Trans.get(MapsActivity.this, R.string.maps_title_fmt, mSlot));
 
         View root = getLayoutInflater().inflate(R.layout.activity_maps, null);
@@ -420,6 +425,7 @@ public class MapsActivity extends BaseActivity {
         out.putInt(STATE_SORT, mSort);
         out.putBoolean(STATE_ONLY, mOnlyProblems);
         out.putInt(STATE_SRC, srcMask());
+        out.putBoolean(STATE_SRC_ON, mSrcOn);
     }
 
     /**
@@ -437,7 +443,7 @@ public class MapsActivity extends BaseActivity {
         if (mList == null || mItems == null) return;
         mShown = Maps.filterAndSort(mItems, mQuery, mSort, mOnlyProblems, Maps.FROM_ANY);
         // 第 293 轮：来源**可多选**（任一命中）；空 = 全部来源。排在搜索/排序之后，只收窄不改次序。
-        if (!mSrcs.isEmpty()) {
+        if (mSrcOn) {
             java.util.List<Maps.Item> kept = new java.util.ArrayList<Maps.Item>(mShown.size());
             for (Maps.Item one : mShown) {
                 if (ListQuery.sourceKept(one.from, mSrcs)) kept.add(one);
@@ -449,11 +455,11 @@ public class MapsActivity extends BaseActivity {
         mShown = PluginPicks.applyFilters(mShown, mPluginFilters, MAP_ID);
         mShown = PluginPicks.applySort(mShown, mPluginSortIds, MAP_ID);
         boolean filtering = ListQuery.filtering(mQuery, mSort, mOnlyProblems,
-                ListQuery.SORT_NAME, !mSrcs.isEmpty()) || !mPluginFilters.isEmpty();
+                ListQuery.SORT_NAME, mSrcOn) || !mPluginFilters.isEmpty();
         // 第 286 轮：把"这一屏看得见的"登记给宿主 —— 插件点「导出统计…」时，勾选页拿它当默认勾选
         // （筛出 16 张就不该再从 114 张里重挑一遍）。只认**筛选**，排序不算。
         boolean narrowed = !mQuery.trim().isEmpty() || mOnlyProblems
-                || !mSrcs.isEmpty() || !mPluginFilters.isEmpty();
+                || mSrcOn || !mPluginFilters.isEmpty();
         java.util.List<String> viewIds = new java.util.ArrayList<String>(mShown.size());
         for (Maps.Item one : mShown) viewIds.add(MAP_ID.idOf(one));
         PluginPicks.noteView(Extensions.PAGE_MAPS, mSlot, viewIds, narrowed);
@@ -572,8 +578,13 @@ public class MapsActivity extends BaseActivity {
         // 来源是多值维度（同一维度内是"或"）：勾选框只管开/关，具体挑哪几个走「详情」。
         d.filter(Trans.get(this, R.string.list_filter_row_fmt,
                         Trans.get(this, R.string.list_src_title), srcLabel()),
-                !mSrcs.isEmpty(), new FilterDialog.Toggle() {
-                    @Override public void apply(boolean checked) { if (!checked) mSrcs.clear(); }
+                mSrcOn, new FilterDialog.Toggle() {
+                    @Override public void apply(boolean checked) {
+                        if (!checked) {
+                            mSrcOn = false;
+                            mSrcs.clear();
+                        }
+                    }
                 }, new Runnable() {
                     @Override public void run() { pickSources(); }
                 });
@@ -593,7 +604,8 @@ public class MapsActivity extends BaseActivity {
 
     /** 来源那一行现在显示什么（第 294 轮：「全部」/「本槽、游戏自带」）。 */
     private String srcLabel() {
-        if (mSrcs.isEmpty()) return Trans.get(MapsActivity.this, R.string.list_filter_all);
+        if (!mSrcOn) return Trans.get(MapsActivity.this, R.string.list_filter_all);
+        if (mSrcs.isEmpty()) return Trans.get(MapsActivity.this, R.string.list_filter_none);
         java.util.List<String> parts = new java.util.ArrayList<String>();
         if (mSrcs.contains(Integer.valueOf(Maps.FROM_SLOT))) {
             parts.add(Trans.get(MapsActivity.this, R.string.list_src_slot));
@@ -616,7 +628,7 @@ public class MapsActivity extends BaseActivity {
         for (int i = 0; i < values.length; i++) {
             titles[i] = Trans.get(MapsActivity.this, i == 0 ? R.string.list_src_slot
                     : (i == 1 ? R.string.list_src_game : R.string.list_src_mod));
-            preset[i] = mSrcs.contains(Integer.valueOf(values[i]));
+            preset[i] = !mSrcOn || mSrcs.contains(Integer.valueOf(values[i]));
         }
         BatchIo.pickFilter(this, R.string.list_src_title, titles, preset,
                 R.string.list_filter_ok_fmt, true, new BatchIo.OnPick() {
@@ -629,6 +641,8 @@ public class MapsActivity extends BaseActivity {
                                 }
                             }
                         }
+                        mSrcOn = mSrcs.size() < values.length;
+                        if (!mSrcOn) mSrcs.clear();
                         rebuildList();
                     }
                 });
