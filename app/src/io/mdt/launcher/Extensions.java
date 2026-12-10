@@ -166,6 +166,8 @@ final class Extensions {
         final String place;
         /** v46：行内插入的预设类型（{@link #INLINE_BUTTON} / {@link #INLINE_CHIP} / {@link #INLINE_TEXT}；空 = 不是 inline）。 */
         final String kind;
+        /** v55：这一条筛/排有第二级要开（插件实现了 `options()`）—— 筛选框里才给它一个「详情」按钮。 */
+        final boolean detail;
 
         Item(String id, String title, String subtitle, String entry, String slot, String page) {
             this(id, title, subtitle, entry, slot, page, "", "", "");
@@ -183,6 +185,11 @@ final class Extensions {
 
         Item(String id, String title, String subtitle, String entry, String slot, String page,
              String event, String place, String kind) {
+            this(id, title, subtitle, entry, slot, page, event, place, kind, false);
+        }
+
+        Item(String id, String title, String subtitle, String entry, String slot, String page,
+             String event, String place, String kind, boolean detail) {
             this.id = id;
             this.title = title;
             this.subtitle = subtitle;
@@ -192,6 +199,7 @@ final class Extensions {
             this.event = event == null ? "" : event;
             this.place = place == null ? "" : place;
             this.kind = kind == null ? "" : kind;
+            this.detail = detail;
         }
 
         /** 界面上那个名字：标题空就回落 id（与插件名同一策略：**不印空白**）。 */
@@ -248,7 +256,7 @@ final class Extensions {
                 }
                 if (!SLOT_INLINE.equals(slot)) kind = "";       // kind 只对 inline 有意义
                 out.add(new Item(id, txt(o, "title", lang), txt(o, "subtitle", lang),
-                        entry, slot, page, event, place, kind));
+                        entry, slot, page, event, place, kind, o.optBoolean("detail", false)));
             }
         } catch (Throwable t) {
             return new ArrayList<Item>();                       // 自述坏了 ⇒ 当"没有扩展"，别崩页面

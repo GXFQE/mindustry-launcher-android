@@ -1973,6 +1973,9 @@
     <string name="mods_act_filter_title">筛选与排序</string>
     <string name="mods_act_filter_sub">按名称搜索 · 只看有问题的 · 按类型</string>
     <string name="mods_filter_title">筛选与排序</string>
+    <string name="filter_section_sort">排序</string>
+    <string name="filter_section_filter">筛选</string>
+    <string name="filter_detail">详情</string>
     <!-- 批量启停（第③项）：一次读写改完整槽的开关 -->
     <string name="mods_act_batch_title">批量启停</string>
     <string name="mods_act_batch_sub">一次全开或全关（先备份）</string>

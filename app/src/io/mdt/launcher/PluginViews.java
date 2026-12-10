@@ -61,6 +61,11 @@ final class PluginViews {
         String title() {
             return item.label();
         }
+
+        /** 这一条有第二级要开（插件声明了 {@code detail}）—— 宿主画「详情」按钮的判据。 */
+        boolean detail() {
+            return item.detail;
+        }
     }
 
     /** 这一页声明了哪些筛选 / 排序（按已启用插件的状态顺序）。 */

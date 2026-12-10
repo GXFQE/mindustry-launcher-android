@@ -508,51 +508,47 @@ public class SavesActivity extends BaseActivity {
     }
 
     private void pickFilter() {
-        final String tick = "✓ ";
-        final java.util.List<String> labels = new java.util.ArrayList<String>();
-        final java.util.List<Runnable> acts = new java.util.ArrayList<Runnable>();
-        labels.add((mSort == ListQuery.SORT_NAME && mPluginSortKey == null ? tick : "")
-                + Trans.get(SavesActivity.this, R.string.mods_filter_sort_name));
-        acts.add(new Runnable() { @Override public void run() {
-            mSort = ListQuery.SORT_NAME; clearPluginSort(); rebuildList();
-        } });
-        labels.add((mSort == ListQuery.SORT_TIME && mPluginSortKey == null ? tick : "")
-                + Trans.get(SavesActivity.this, R.string.save_filter_sort_time));
-        acts.add(new Runnable() { @Override public void run() {
-            mSort = ListQuery.SORT_TIME; clearPluginSort(); rebuildList();
-        } });
-        labels.add((mSort == ListQuery.SORT_SIZE && mPluginSortKey == null ? tick : "")
-                + Trans.get(SavesActivity.this, R.string.mods_filter_sort_size));
-        acts.add(new Runnable() { @Override public void run() {
-            mSort = ListQuery.SORT_SIZE; clearPluginSort(); rebuildList();
-        } });
-        // v25（第 280 轮）：插件注入的排序 / 筛选（四个列表页同一套；本页原来一行都没有）
-        for (PluginPicks.Choice c : PluginPicks.choices(this, Extensions.PAGE_SAVES, mSlot,
+        FilterDialog d = new FilterDialog(this, R.string.mods_filter_title);
+        d.section(R.string.filter_section_sort);
+        d.sort(Trans.get(this, R.string.mods_filter_sort_name),
+                mSort == ListQuery.SORT_NAME && mPluginSortKey == null, new Runnable() {
+                    @Override public void run() { mSort = ListQuery.SORT_NAME; clearPluginSort(); }
+                });
+        d.sort(Trans.get(this, R.string.save_filter_sort_time),
+                mSort == ListQuery.SORT_TIME && mPluginSortKey == null, new Runnable() {
+                    @Override public void run() { mSort = ListQuery.SORT_TIME; clearPluginSort(); }
+                });
+        d.sort(Trans.get(this, R.string.mods_filter_sort_size),
+                mSort == ListQuery.SORT_SIZE && mPluginSortKey == null, new Runnable() {
+                    @Override public void run() { mSort = ListQuery.SORT_SIZE; clearPluginSort(); }
+                });
+        for (final PluginPicks.Choice c : PluginPicks.choices(this, Extensions.PAGE_SAVES, mSlot,
                 true, mPluginSortKey, null, mPluginOff, mPluginSink)) {
-            labels.add(c.label);
-            acts.add(c.run);
+            Runnable pick = new Runnable() {
+                @Override public void run() { if (!c.active) c.run.run(); }
+            };
+            if (c.detail != null) d.sort(c.label, c.active, pick, c.detail);
+            else d.sort(c.label, c.active, pick);
         }
-        // ── 排序到此为止，以下是筛选（Sheet 在这里画一条横向分割线）──
-        final int gapAt = labels.size();
-        for (PluginPicks.Choice c : PluginPicks.choices(this, Extensions.PAGE_SAVES, mSlot,
-                false, null, mPluginFilters.keySet(), mPluginOff, mPluginSink)) {
-            labels.add(c.label);
-            acts.add(c.run);
-        }
-        labels.add(Trans.get(SavesActivity.this, R.string.mods_filter_reset));
-        acts.add(new Runnable() {
-            @Override public void run() {
-                mSort = ListQuery.SORT_NAME;
-                mPluginFilters.clear();
-                mPluginSortIds = null;
-                mPluginSortKey = null;
-                mQuery = "";
-                // 清框会经 TextWatcher 走一趟 rebuildList，这里再走一趟也无害（同模组页）
-                if (mSearch != null) mSearch.setText("");
-                rebuildList();
+        java.util.List<PluginPicks.Choice> flt = PluginPicks.choices(this, Extensions.PAGE_SAVES,
+                mSlot, false, null, mPluginFilters.keySet(), mPluginOff, mPluginSink);
+        if (!flt.isEmpty()) {
+            d.gap();
+            d.section(R.string.filter_section_filter);
+            for (final PluginPicks.Choice c : flt) {
+                FilterDialog.Toggle t = new FilterDialog.Toggle() {
+                    @Override public void apply(boolean checked) {
+                        if (checked != c.active) c.run.run();
+                    }
+                };
+                if (c.detail != null) d.filter(c.label, c.active, t, c.detail);
+                else d.filter(c.label, c.active, t);
             }
+        }
+        d.onApply(new Runnable() {
+            @Override public void run() { rebuildList(); }
         });
-        Sheet.show(this, R.string.mods_filter_title, labels, acts, gapAt);
+        d.show();
     }
 
     /** 这个槽已经不在了（被删 / 改名）：提示一句就退出去（文案与槽页那句同一条） */

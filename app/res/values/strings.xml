@@ -2033,6 +2033,9 @@
     <string name="mods_act_filter_title">Filter and sort</string>
     <string name="mods_act_filter_sub">Search by name · problems only · by type</string>
     <string name="mods_filter_title">Filter and sort</string>
+    <string name="filter_section_sort">Sort</string>
+    <string name="filter_section_filter">Filters</string>
+    <string name="filter_detail">Details</string>
     <!-- 批量启停（第③项）：一次读写改完整槽的开关 -->
     <string name="mods_act_batch_title">Batch toggle</string>
     <string name="mods_act_batch_sub">Switch all on or off at once (backs up first)</string>

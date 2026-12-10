@@ -174,14 +174,27 @@ final class PluginPicks {
         return out;
     }
 
-    /** 一行「插件注入的筛选 / 排序」：标签（带勾） + 点下去做什么。 */
+    /**
+     * 一行「插件注入的筛选 / 排序」。
+     *
+     * <p>第 456 轮起宿主只画两样：这行是普通行还是带详情行（{@link #detail} 非 null ⇒ 带详情），
+     * 以及选中时做什么。{@code run} 管选中（含"再点一次 = 取消"），{@code detail} 只负责
+     * 「详情」按钮 —— 由插件自己开第二级页，不再靠"点勾选框立刻关框执行"那条老路。</p>
+     */
     static final class Choice {
         final String label;
         final Runnable run;
+        /** 有第二级时点「详情」做什么（只跑插件，不带"再点一次 = 取消"）；null = 这行没有详情。 */
+        final Runnable detail;
+        final String key;
+        final boolean active;
 
-        Choice(String label, Runnable run) {
+        Choice(String label, Runnable run, Runnable detail, String key, boolean active) {
             this.label = label == null ? "" : label;
             this.run = run;
+            this.detail = detail;
+            this.key = key;
+            this.active = active;
         }
     }
 
@@ -205,14 +218,15 @@ final class PluginPicks {
                                 final Off off, final Sink sink) {
         List<Choice> out = new ArrayList<Choice>();
         if (a == null || page == null) return out;
-        final String tick = "✓ ";
         for (final PluginViews.View v : PluginViews.of(a, page,
                 sort ? Extensions.SLOT_SORT : Extensions.SLOT_FILTER)) {
-            boolean on = sort ? v.key().equals(currentKey)
+            final boolean on = sort ? v.key().equals(currentKey)
                     : (activeFilter != null && activeFilter.contains(v.key()));
             String chosen = on ? chosenLabel(page, v.key()) : null;
-            String label = (on ? tick : "") + v.title();
+            // ★ 第 456 轮：标签不再带「✓ 」前缀 —— 选中由单选 / 复选控件本身表达。
+            String label = v.title();
             if (chosen != null && !chosen.isEmpty()) label += "（" + chosen + "）";
+            final String key = v.key();
             out.add(new Choice(label, new Runnable() {
                 @Override public void run() {
                     if ((sort ? v.key().equals(currentKey)
@@ -223,7 +237,11 @@ final class PluginPicks {
                     }
                     pick(a, page, slot, v, sort, sink);
                 }
-            }));
+            }, v.detail() ? new Runnable() {
+                @Override public void run() {
+                    pick(a, page, slot, v, sort, sink);
+                }
+            } : null, key, on));
         }
         return out;
     }

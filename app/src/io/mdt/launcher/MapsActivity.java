@@ -540,65 +540,55 @@ public class MapsActivity extends BaseActivity {
     }
 
     private void pickFilter() {
-        final String tick = "✓ ";
-        final java.util.List<String> labels = new java.util.ArrayList<String>();
-        final java.util.List<Runnable> acts = new java.util.ArrayList<Runnable>();
-        labels.add((mSort == ListQuery.SORT_NAME && mPluginSortKey == null ? tick : "")
-                + Trans.get(MapsActivity.this, R.string.mods_filter_sort_name));
-        acts.add(new Runnable() { @Override public void run() {
-            mSort = ListQuery.SORT_NAME; clearPluginSort(); rebuildList();
-        } });
-        labels.add((mSort == ListQuery.SORT_PROBLEM && mPluginSortKey == null ? tick : "")
-                + Trans.get(MapsActivity.this, R.string.mods_filter_sort_state));
-        acts.add(new Runnable() { @Override public void run() {
-            mSort = ListQuery.SORT_PROBLEM; clearPluginSort(); rebuildList();
-        } });
-        labels.add((mSort == ListQuery.SORT_SIZE && mPluginSortKey == null ? tick : "")
-                + Trans.get(MapsActivity.this, R.string.mods_filter_sort_size));
-        acts.add(new Runnable() { @Override public void run() {
-            mSort = ListQuery.SORT_SIZE; clearPluginSort(); rebuildList();
-        } });
-        // ★ 第 283 轮（用户：「按照排序和筛选分开，而不是按照宿主和插件分开」）：
-        //   插件那些行**按功能**并进同一组 —— 排序紧跟在宿主的三档排序之后，
-        //   筛选跟在本页那几条筛选之后。原来按"宿主 / 插件"分，排序被挤到了筛选下面。
-        for (PluginPicks.Choice c : PluginPicks.choices(this, Extensions.PAGE_MAPS, mSlot,
+        FilterDialog d = new FilterDialog(this, R.string.mods_filter_title);
+        d.section(R.string.filter_section_sort);
+        d.sort(Trans.get(this, R.string.mods_filter_sort_name),
+                mSort == ListQuery.SORT_NAME && mPluginSortKey == null, new Runnable() {
+                    @Override public void run() { mSort = ListQuery.SORT_NAME; clearPluginSort(); }
+                });
+        d.sort(Trans.get(this, R.string.mods_filter_sort_state),
+                mSort == ListQuery.SORT_PROBLEM && mPluginSortKey == null, new Runnable() {
+                    @Override public void run() { mSort = ListQuery.SORT_PROBLEM; clearPluginSort(); }
+                });
+        d.sort(Trans.get(this, R.string.mods_filter_sort_size),
+                mSort == ListQuery.SORT_SIZE && mPluginSortKey == null, new Runnable() {
+                    @Override public void run() { mSort = ListQuery.SORT_SIZE; clearPluginSort(); }
+                });
+        // 插件注入的排序：单选；「详情」按钮让插件自己开第二级（问"按哪一项"）。
+        for (final PluginPicks.Choice c : PluginPicks.choices(this, Extensions.PAGE_MAPS, mSlot,
                 true, mPluginSortKey, null, mPluginOff, mPluginSink)) {
-            labels.add(c.label);
-            acts.add(c.run);
+            Runnable pick = new Runnable() {
+                @Override public void run() { if (!c.active) c.run.run(); }
+            };
+            if (c.detail != null) d.sort(c.label, c.active, pick, c.detail);
+            else d.sort(c.label, c.active, pick);
         }
-        // ── 排序到此为止，以下是筛选（Sheet 在这里画一条横向分割线）──
-        final int gapAt = labels.size();
-        labels.add((mOnlyProblems ? tick : "")
-                + Trans.get(MapsActivity.this, R.string.mods_filter_only));
-        acts.add(new Runnable() { @Override public void run() {
-            mOnlyProblems = !mOnlyProblems; rebuildList();
-        } });
-        // 第 294 轮：来源**收成一行**（点开二级再勾）—— 一行 = 一个维度；同一个列表里勾多个 = 或，
-        // 行与行之间 = 且。四行平铺时用户看不出"什么时候是并集"（用户：「会让用户很迷惑」）。
-        labels.add(Trans.get(MapsActivity.this, R.string.list_filter_row_fmt,
-                Trans.get(MapsActivity.this, R.string.list_src_title), srcLabel()));
-        acts.add(new Runnable() { @Override public void run() { pickSources(); } });
-        for (PluginPicks.Choice c : PluginPicks.choices(this, Extensions.PAGE_MAPS, mSlot,
+        d.gap();
+        d.section(R.string.filter_section_filter);
+        d.filter(Trans.get(this, R.string.mods_filter_only), mOnlyProblems,
+                new FilterDialog.Toggle() {
+                    @Override public void apply(boolean checked) { mOnlyProblems = checked; }
+                });
+        // 来源是多值维度（同一维度内是"或"）：勾选框只管开/关，具体挑哪几个走「详情」。
+        d.filter(Trans.get(this, R.string.list_filter_row_fmt,
+                        Trans.get(this, R.string.list_src_title), srcLabel()),
+                !mSrcs.isEmpty(), new FilterDialog.Toggle() {
+                    @Override public void apply(boolean checked) { if (!checked) mSrcs.clear(); }
+                }, new Runnable() {
+                    @Override public void run() { pickSources(); }
+                });
+        for (final PluginPicks.Choice c : PluginPicks.choices(this, Extensions.PAGE_MAPS, mSlot,
                 false, null, mPluginFilters.keySet(), mPluginOff, mPluginSink)) {
-            labels.add(c.label);
-            acts.add(c.run);
+            FilterDialog.Toggle t = new FilterDialog.Toggle() {
+                @Override public void apply(boolean checked) { if (checked != c.active) c.run.run(); }
+            };
+            if (c.detail != null) d.filter(c.label, c.active, t, c.detail);
+            else d.filter(c.label, c.active, t);
         }
-        labels.add(Trans.get(MapsActivity.this, R.string.mods_filter_reset));
-        acts.add(new Runnable() {
-            @Override public void run() {
-                mSort = ListQuery.SORT_NAME;
-                mOnlyProblems = false;
-                mSrcs.clear();
-                mPluginFilters.clear();
-                mPluginSortIds = null;
-                mPluginSortKey = null;
-                mQuery = "";
-                // 清框会经 TextWatcher 走一趟 rebuildList，这里再走一趟也无害（同模组页）
-                if (mSearch != null) mSearch.setText("");
-                rebuildList();
-            }
+        d.onApply(new Runnable() {
+            @Override public void run() { rebuildList(); }
         });
-        Sheet.show(this, R.string.mods_filter_title, labels, acts, gapAt);
+        d.show();
     }
 
     /** 来源那一行现在显示什么（第 294 轮：「全部」/「本槽、游戏自带」）。 */

@@ -1,7 +1,7 @@
 {
   "entry": "io.mdt.plugins.mapstats.MapStatsPage",
   "name": "mapstats",
-  "version": "6",
+  "version": "7",
   "api": 33,
   "author": "mdt",
   "description": "map resource statistics (ores / walls / floors / buildable / core zone)",
@@ -60,7 +60,8 @@
       "title_en": "By one ore's amount (most first)…",
       "entry": "io.mdt.plugins.mapstats.SortOre",
       "slot": "sort",
-      "page": "maps"
+      "page": "maps",
+      "detail": true
     },
     {
       "id": "mapstats-filter-core",
@@ -76,7 +77,8 @@
       "title_en": "Only maps containing one ore…",
       "entry": "io.mdt.plugins.mapstats.FilterOre",
       "slot": "filter",
-      "page": "maps"
+      "page": "maps",
+      "detail": true
     }
   ]
 }
