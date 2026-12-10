@@ -338,7 +338,7 @@ A: Self-tests are not required, but the i18n checks must pass, and you should im
 A: Yes, but you must be able to explain it and verify it yourself. Changes you cannot explain will be rejected.
 
 **Q: Should my feature be a plug-in or part of the host?**
-A: Only features that everyone needs and that belong to the core flow go into the host; optional, low-frequency or large features become plug-ins (section 4.3). If an API is missing, you can PR a general one, but the host must never depend on a plug-in to start normally.
+A: Only features that everyone needs and that belong to the core flow go into the host; optional, low-frequency or large features become plug-ins (section 4.3). If an API is missing, open an Issue first (section 6.3); once the need is confirmed, you can open a PR to add a general API. The host must never depend on a plug-in to start normally.
 
 **Q: Can I request that my plug-in be built in?**
 A: Yes, open an Issue (see section 6.2). Built-in has size, maintenance, licensing and generality requirements, so acceptance is not guaranteed.
