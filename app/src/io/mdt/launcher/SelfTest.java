@@ -419,8 +419,18 @@ public final class SelfTest {
             Backup.deleteSlotBackups(ctx, s);
             if (Data.deleteSlotForever(ctx, s) == null) cleaned++;
         }
+        // ★ 第 454 轮：再扫一次**真中转站**，把这一轮里测试自己搬进去的东西清掉。
+        //   判据是"时间戳不早于本轮开始" —— 用户自己删的东西更旧，绝不会被误扫。
+        //   为什么不再按槽名（`m3-`）扫：整轮自检里还有 `st-v54-*` 那种夹具槽，
+        //   按槽名永远会漏一类（2026-12-10 真机上就残留了 6 份 2~4 B 的假文件）。
+        int trashCleaned = sweepTrashSince(ctx, t0);
+        // ★ 尺子：扫完再数一次 —— "扫了"不等于"扫干净了"（旧代码只扫不验）
+        int trashLeft = countTrashSince(ctx, t0);
+        ok(stat, L, trashLeft == 0,
+                "★自检收尾把本轮进中转站的条目清干净（剩 " + trashLeft + " 份）");
         L.add("");
         L.add(cleaned + " 个测试槽已清理（含其备份）");
+        L.add("本轮自检进中转站的 " + trashCleaned + " 份已清掉");
         // ★ 第 394 轮：用户问「自检到底为啥每次删我游戏记录」——立一份尺子：
         //   自检只许碰 m3-* 测试槽，**不许改** usagestats 的游玩账本（ledger.tsv / total.txt）。
         //   前后指纹必须逐字一致；不一致就判失败（真删了也能在报告里看见，不再靠事后发现）。
@@ -6727,8 +6737,8 @@ public final class SelfTest {
                         && "settings".equals(io.mdt.launcher.api.CopyPlan.KIND_SETTINGS),
                 "码表：五个 BLOCKED_* 与两个 KIND_* 的字符串没漂（插件按它分支）");
 
-        final String S = "st-v54-src";
-        final String D = "st-v54-dst";
+        final String S = "m3-v54-src";
+        final String D = "m3-v54-dst";
         Data.deleteSlotForever(ctx, S);
         Data.deleteSlotForever(ctx, D);
         Data.createSlotCode(ctx, S);
@@ -6777,7 +6787,7 @@ public final class SelfTest {
         ok(stat, L, "same".equals(SlotCopy.plan(ctx, S, S, SlotCopy.SAVES, null,
                         SlotWrite.KEEP_OLD).blocked),
                 "同槽 ⇒ same（界面那层翻成 same-slot）");
-        ok(stat, L, "no-src".equals(SlotCopy.plan(ctx, "st-v54-none", S, SlotCopy.SAVES, null,
+        ok(stat, L, "no-src".equals(SlotCopy.plan(ctx, "m3-v54-none", S, SlotCopy.SAVES, null,
                         SlotWrite.KEEP_OLD).blocked)
                         && "no-src".equals(SlotCopy.plan(ctx, D, S, SlotCopy.MAPS, null,
                         SlotWrite.KEEP_OLD).blocked),
@@ -14088,11 +14098,26 @@ public final class SelfTest {
                 String s9 = ctx.getString(R.string.trash_deleted_fmt, "图.msav");
                 String s10 = ctx.getString(R.string.trash_emptied_fmt, "1.2 MB");
                 String s11 = ctx.getString(R.string.trash_from_slot_fmt, "default");
+                // 第 454 轮新加的那一批格式串（个数不对会当场 MissingFormatArgumentException 崩）
+                String s12 = ctx.getString(R.string.trash_filtered_fmt, 2, 13);
+                String s13 = ctx.getString(R.string.trash_batch_restore_head_fmt, 3);
+                String s14 = ctx.getString(R.string.trash_batch_restore_btn_fmt, 3);
+                String s15 = ctx.getString(R.string.trash_batch_restore_not_back_fmt, 2);
+                String s16 = ctx.getString(R.string.trash_batch_restore_taken_msg_fmt, 1, 2);
+                String s17 = ctx.getString(R.string.trash_batch_delete_confirm_fmt, 3, "1.2 MB");
+                String s18 = ctx.getString(R.string.trash_batch_delete_done_fmt, 3);
+                String s19 = ctx.getString(R.string.trash_batch_delete_fail_fmt, 1);
+                String s20 = ctx.getString(R.string.trash_keep_fmt, 30, 20, 3);
+                String s21 = ctx.getString(R.string.trash_batch_restore_confirm_fmt, 2);
                 ok(stat, L, sepsOk(head) && sepsOk(line) && s3.contains(line)
                                 && s4.contains("default") && s5.contains("default")
                                 && s6.contains("default") && s7.contains("1.2 MB")
                                 && s8.contains("图.msav") && s9.contains("图.msav")
-                                && s10.contains("1.2 MB") && s11.contains("default"),
+                                && s10.contains("1.2 MB") && s11.contains("default")
+                                && s12.contains("13") && s13.contains("3") && s14.contains("3")
+                                && s15.contains("2") && s17.contains("1.2 MB")
+                                && s18.contains("3") && s19.contains("1") && s20.contains("30")
+                                && s21.contains("2"),
                         "⑥ ★带占位符的文案按**真参数**实拼一遍（个数不对会当场 MissingFormatArgumentException 崩）"
                                 + "，且 `·` 两侧都有空格：" + head + " ｜ " + line);
             } catch (Throwable t) {
@@ -14115,6 +14140,65 @@ public final class SelfTest {
                     "⑦ ★分类清单覆盖每一种中转站内容、且不重复（" + seen.size() + " 种）：" + labels);
             ok(stat, L, allLabeled && !TrashText.kindLabel(ctx, (Trash.Kind) null).isEmpty(),
                     "⑦ ★每种都有名字（含「全部」）：「" + TrashText.kindLabel(ctx, (Trash.Kind) null) + "」");
+
+            // ⑧ 第 454 轮（用户「中转站是最奇怪的页面，感觉就很半成品」）：
+            //   行图标 / 「放不回去」判据 / 页脚保留策略 —— 都是这次新加的纯函数，一条条钉住。
+            int iconBad = 0;
+            StringBuilder iconLog = new StringBuilder();
+            for (Trash.Kind k : Trash.Kind.values()) {
+                int ic = TrashText.iconOf(k);
+                if (ic == 0) iconBad++;
+                if (iconLog.length() > 0) iconLog.append(' ');
+                iconLog.append(k).append('=').append(ic == 0 ? "0"
+                        : ctx.getResources().getResourceEntryName(ic));
+            }
+            ok(stat, L, iconBad == 0, "⑧ ★每种中转站内容都有行图标（没有 0）：" + iconLog);
+            ok(stat, L, TrashText.iconOf(Trash.Kind.MAP) != TrashText.iconOf(Trash.Kind.MOD)
+                            && TrashText.iconOf(Trash.Kind.MAP) != TrashText.iconOf(Trash.Kind.VERSION)
+                            && TrashText.iconOf(Trash.Kind.MOD) != TrashText.iconOf(Trash.Kind.VERSION),
+                    "⑧ ★地图 / 模组 / 版本是**三个不同的图标**（原来 13 份长得一模一样的那条）");
+            // 只剩登记、没有 base.apk 的版本：徽标有话说、且**不给**「放回去」
+            Trash.Item miss = new Trash.Item();
+            miss.kind = Trash.Kind.VERSION;
+            miss.path = new File(root, "20261210-000000-000__只有登记__only.apk");
+            miss.parsed = true;
+            miss.slot = "default";
+            ok(stat, L, !Trash.versionHasApk(miss) && !Trash.canRestore(miss)
+                            && TrashText.badge(ctx, miss) != null
+                            && !TrashText.line(ctx, miss).contains(Util.formatSize(0)),
+                    "⑧ ★只剩登记的版本：判「原件缺失」、不给放回，且正文**不再写体积 0**");
+            // 内容类：来源槽不存在 ⇒ 批量放回不认它（判据与界面同一份）
+            Trash.Item orphan = new Trash.Item();
+            orphan.kind = Trash.Kind.MAP;
+            orphan.slot = "m3-454-没有这个槽";
+            orphan.path = new File(root, "20261210-000000-000__m3-454-没有这个槽__a.msav");
+            orphan.parsed = true;
+            ok(stat, L, !Trash.restorableInPlace(ctx, orphan) && Trash.canRestore(orphan),
+                    "⑧ ★来源槽已经没了的条目：单份仍可放（自己选槽），批量不认它（各自回原处）");
+            // 页脚必须读**当前设置**，不是写死的 30 / 20 / 3
+            String keep = TrashText.keepLine(ctx);
+            ok(stat, L, keep.contains(String.valueOf(Trash.keepDays()))
+                            && keep.contains(String.valueOf(Trash.keep()))
+                            && keep.contains(String.valueOf(Trash.keepSlots()))
+                            && !keep.contains("%"),
+                    "⑧ ★保留策略页脚按当前设置实拼（天数/普通/整槽）：" + keep);
+
+            // ⑨ 第 454 轮：新骨架的五个 id 都在，且状态行 / 空态默认收着（整块收掉不放空框）
+            try {
+                android.view.View tv = android.view.LayoutInflater.from(ctx)
+                        .inflate(R.layout.activity_trash, null);
+                boolean ids = tv.findViewById(R.id.trash_search) != null
+                        && tv.findViewById(R.id.trash_filtered) != null
+                        && tv.findViewById(R.id.trash_empty) != null
+                        && tv.findViewById(R.id.trash_keep) != null
+                        && tv.findViewById(R.id.trash_list) != null;
+                boolean gone = tv.findViewById(R.id.trash_filtered).getVisibility() == android.view.View.GONE
+                        && tv.findViewById(R.id.trash_empty).getVisibility() == android.view.View.GONE;
+                ok(stat, L, ids && gone,
+                        "⑨ ★中转站页骨架：搜索 / 筛选状态 / 空态 / 页脚 / 列表都在，且状态行与空态默认收着");
+            } catch (Throwable t) {
+                ok(stat, L, false, "⑨ 中转站布局检查异常：" + t);
+            }
         } catch (Throwable t) {
             ok(stat, L, false, "㊳ 自身异常：" + t);
         } finally {
@@ -14164,6 +14248,29 @@ public final class SelfTest {
                 if (Trash.remove(it.path, d).ok) n++;
             }
         }
+        return n;
+    }
+
+    /**
+     * 清掉"戳记不早于 {@code since}"的中转站条目，返回扫掉几份（第 454 轮，自检收尾用）。
+     *
+     * <p>★ 为什么按时间而不是按槽名：整轮自检里既有 `m3-*`，也有 `m3-v54-*` 这类夹具槽；
+     *   按槽名写死一个名单，下一轮换个槽名就漏 —— 2026-12-10 真机上那 5 份
+     *   `st-v54-*` 的 2~4 B 假文件就是这么留下来的。时间判据只需要"本轮开始时刻"一个锚点，
+     *   而且用户自己删的东西一定更旧，不会被误扫。</p>
+     */
+    private static int sweepTrashSince(Context ctx, long since) {
+        int n = 0;
+        for (Trash.Item it : Trash.listAll(ctx)) {
+            if (it.stamp >= since && Trash.remove(it.path, it.path.getParentFile()).ok) n++;
+        }
+        return n;
+    }
+
+    /** 数一遍"戳记不早于 since"的条目（自检收尾拿它当尺子：扫了 != 扫干净了） */
+    private static int countTrashSince(Context ctx, long since) {
+        int n = 0;
+        for (Trash.Item it : Trash.listAll(ctx)) if (it.stamp >= since) n++;
         return n;
     }
 

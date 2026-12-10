@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  中转站页（TrashActivity，2026-10-05 第 102 轮）：删掉/被替换的地图与模组都在这儿，
-  能看列表、能放回去、能彻底删除、能清空。
+  中转站页（TrashActivity，2026-10-05 第 102 轮）：删掉/被替换的地图、模组、存档、整槽、版本、补丁
+  都在这儿，能看列表、能（批量）放回去、能（批量）彻底删除、能清空。
 
-  ★ 骨架照抄 activity_maps.xml（表头 + 动作卡 + 空态 + 列表），理由是同一批老坑：
+  ★ 骨架照抄 activity_maps.xml（表头 + 动作卡 + 空态 + 列表 + 底部留白），理由是同一批老坑：
     · 根节点必须有 `@+id/root`，且 Activity 必须 `Util.applySystemInsets(root)` ——
       targetSdk ≥ 35 强制 edge-to-edge，漏了这一步整页从 y=0 开始画、被状态栏和顶栏盖住，
       而 view 在 uiautomator dump 里**还在**（自检 ㉛ 会拦住它）。
@@ -14,10 +14,13 @@
      原来那句"不在 ScrollView 里 ⇒ 没有 F2b 那条高度塌掉"只对**竖屏**成立：横屏可用高只有
      1224px(376dp) − ActionBar，顶部区一撑满，`weight` 子视图只能拿 0 ⇒ 列表被挤到屏幕外、
      根又不能滚 = 用户报的「横屏根本点不到下面」。
-     ⚠️ `ScrollView` 里**不能**再放 `ListView`（只按单行估高 ⇒ 滚不到底，F3b 的 AOSP 公式级根因）。
+     ⚠️ `ScrollView` 里**不能**再放 `ListView`（只按单行估高 ⇒ 滚不到底，F3b 的 AOSP 公式根因）。
 
-  ★ 为什么"清空"要做成一个动作行而不是列表末尾一项：它是**不可逆**的动作，混在可点开的
-    条目里手指一滑就点上了。放顶上、单独一张卡，和地图页"导入 / 导出在顶上"同一套排布。
+  ★★ 2026-12-10（第 454 轮，用户「中转站是最奇怪的页面，感觉就很半成品」）：
+     与四个内容页对齐 —— 动作行之间补 1dp 分隔线、列表后补底部留白、空态走 `PageEmpty`、
+     筛选后补状态行、行改成「图标 + 标题 + 徽标 + 副标题」。动作顺序改为
+     **批量放回 → 批量彻底删除 → 筛选与排序 → 清空**：两个"会动文件"的批量动作在前，
+     清空（最大范围、不可逆）压到末行，不再第一眼就顶在用户面前。
 -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
@@ -53,24 +56,55 @@
         android:layout_marginEnd="14dp"
         android:layout_marginBottom="8dp">
 
+        <!-- 2026-12-10（第 454 轮）：批量放回。一份一份各自回它原来的槽（不选槽、不另问） -->
         <include
-            android:id="@+id/row_trash_empty_all"
+            android:id="@+id/row_trash_restore_all"
             layout="@layout/row_action"
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
 
-        <!-- 2026-11-23（第 418 轮，用户「中转站缺排序」）：排序一行，副标题由代码填当前档位。
-             放在筛选之前：排序管"顺序"、筛选管"留哪些"，与地图 / 蓝图 / 存档三页同一顺序。 -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginStart="62dp"
+            android:background="@color/divider" />
+
+        <!-- 批量彻底删除：与上面那条都是"多选"，但这一条不可逆 ⇒ 正文写清份数与体积 -->
         <include
-            android:id="@+id/row_trash_sort"
+            android:id="@+id/row_trash_delete_all"
             layout="@layout/row_action"
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
 
-        <!-- 2026-10-25 用户「能不能给中转站加一个分类」：按类型筛选（副标题由代码填当前分类与份数）。
-             ★ 排在"清空"之后：下面那条是不可逆动作，筛选是看的动作，别让它先占最上面一格。 -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginStart="62dp"
+            android:background="@color/divider" />
+
+        <!--
+          第 418 轮（用户「中转站缺排序」）+ 第 454 轮：排序与筛选**合并成一行**
+          （与地图 / 模组 / 蓝图 / 存档四页同一个词「筛选与排序」）。
+          原来两行各占一格，而它们管的是同一件事 —— 这一屏显示哪几份、按什么顺序。
+        -->
         <include
             android:id="@+id/row_trash_filter"
+            layout="@layout/row_action"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginStart="62dp"
+            android:background="@color/divider" />
+
+        <!--
+          第 102 轮：「清空」是**不可逆**的动作，混在可点开的条目里手指一滑就点上了 ⇒ 单独一行。
+          ★ 第 454 轮起压到**末行**：它清的是整个站，按"破坏性从小到大"排，最猛的那个放最后。
+        -->
+        <include
+            android:id="@+id/row_trash_empty_all"
             layout="@layout/row_action"
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
@@ -105,19 +139,24 @@
         android:textColorHint="@color/fg_muted"
         android:textSize="15sp" />
 
+    <!-- 筛选状态（第 454 轮，与另外四个列表页同一件东西；只有真的在筛时才显示） -->
     <TextView
-        android:id="@+id/trash_empty"
+        android:id="@+id/trash_filtered"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="28dp"
-        android:gravity="center"
-        android:textAlignment="center"
-        android:textSize="13sp"
-        android:lineSpacingExtra="4dp"
+        android:paddingStart="@dimen/page_pad"
+        android:paddingEnd="@dimen/page_pad"
+        android:paddingTop="6dp"
         android:textColor="@color/fg_muted"
+        android:textSize="12sp"
         android:visibility="gone" />
 
-    <!-- ★★ 列表容器：不是 `ListView`（见文件头 2026-10-16 那条）；行由 `MsavListAdapter.fillInto` 手工挂载 -->
+    <TextView
+        android:id="@+id/trash_empty"
+        style="@style/PageEmpty"
+        android:visibility="gone" />
+
+    <!-- ★★ 列表容器：不是 `ListView`（见文件头 2026-10-16 那条）；行由 `TrashListAdapter.fillInto` 手工挂载 -->
     <LinearLayout
         android:id="@+id/trash_list"
         android:layout_width="match_parent"
@@ -126,5 +165,26 @@
         android:paddingStart="14dp"
         android:paddingEnd="14dp"
         android:paddingBottom="8dp" />
+
+    <!--
+      保留策略页脚（第 454 轮）。用户原来在设置页改「保留天数 / 份数」，但中转站页自己
+      **一个字都不说** —— 站里的东西会在下一次挪东西进来时被静默清掉。事实只在这里说一次
+      （设置页那三行只写"改什么"，不复述这段规则）。
+    -->
+    <TextView
+        android:id="@+id/trash_keep"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:paddingTop="10dp"
+        android:lineSpacingExtra="2dp"
+        android:textColor="@color/fg_muted"
+        android:textSize="11sp" />
+
+    <!-- 第 454 轮：底部留白 —— 与另外四页同一份（原来只有模组 / 地图页有） -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/page_bottom_space" />
   </LinearLayout>
 </ScrollView>

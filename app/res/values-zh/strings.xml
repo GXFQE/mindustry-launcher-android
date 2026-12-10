@@ -1463,6 +1463,39 @@
     <string name="trash_search_empty">没有匹配的条目 —— 清空搜索框就能看到全部。</string>
     <string name="trash_filter_empty">这一类里没有东西了。换回「全部」还能看到别的。</string>
     <string name="trash_filter_nothing">站里还没有东西，不用筛。</string>
+
+    <!-- 第 454 轮（用户：「中转站是最奇怪的页面，感觉就很半成品」）：批量放回 / 批量彻底删除 /
+         合并版「筛选与排序」/ 保留策略页脚 / 只剩登记的游戏版本。 -->
+    <string name="trash_filter_type">类型</string>
+    <string name="trash_filtered_fmt">显示 %1$d / %2$d 份（已筛选）</string>
+    <string name="trash_batch_restore">批量放回…</string>
+    <string name="trash_batch_restore_title">批量放回</string>
+    <string name="trash_batch_restore_sub">勾选后各自放回原来的位置</string>
+    <string name="trash_batch_restore_head_fmt">共 %1$d 份 · 勾选要放回的</string>
+    <string name="trash_batch_restore_confirm_fmt">把这 %1$d 份放回各自原来的位置？</string>
+    <string name="trash_batch_restore_btn_fmt">放回（%1$d）</string>
+    <string name="trash_batch_restore_none">没有可放回的</string>
+    <string name="trash_batch_restore_blocked">放不回去</string>
+    <string name="trash_batch_restore_done_title">放回结果</string>
+    <string name="trash_batch_restore_done_fmt">放回 %1$d 份</string>
+    <string name="trash_batch_restore_not_back_fmt">%1$d 份没放回，还留在中转站里：来源槽不在、原件缺失，或文件本身放不回去。</string>
+    <string name="trash_batch_restore_taken_title">有同名文件</string>
+    <string name="trash_batch_restore_taken_msg_fmt">%1$d 份在目标槽里已经有同名的。\n\n替换会把原来那份挪进中转站（不直接删）；另外 %2$d 份已经放回。</string>
+    <string name="trash_batch_restore_skip_btn">跳过这些</string>
+    <string name="trash_batch_restore_replace_btn">替换这些</string>
+    <string name="trash_batch_delete">批量彻底删除…</string>
+    <string name="trash_batch_delete_title">批量彻底删除</string>
+    <string name="trash_batch_delete_sub">勾选后一次删掉，找不回来</string>
+    <string name="trash_batch_delete_head_fmt">共 %1$d 份 · 勾选要彻底删除的</string>
+    <string name="trash_batch_delete_btn_fmt">彻底删除（%1$d）</string>
+    <string name="trash_batch_delete_confirm_title">彻底删除？</string>
+    <string name="trash_batch_delete_confirm_fmt">把勾选的 %1$d 份（%2$s）彻底删掉？\n\n删掉就找不回来了。</string>
+    <string name="trash_batch_delete_done_fmt">已彻底删除 %1$d 份</string>
+    <string name="trash_batch_delete_fail_fmt">%1$d 份没删掉，还在中转站里</string>
+    <string name="trash_missing_payload">原件缺失</string>
+    <string name="trash_actions_missing_fmt">这个版本只剩登记记录，APK 已经不在了，放不回去。</string>
+    <string name="trash_keep_fmt">中转站会自动清理：超过 %1$d 天，或多于 %2$d 份普通条目 / %3$d 个整槽时，先清最旧的；最新的一份永远保留。</string>
+
     <string name="trash_empty_all">清空中转站</string>
     <string name="trash_empty_all_sub">把这里的东西全部彻底删掉</string>
     <string name="trash_empty_confirm_title">全部永久删除？</string>

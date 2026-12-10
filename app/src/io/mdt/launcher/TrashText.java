@@ -47,6 +47,46 @@ public final class TrashText {
     }
 
     /**
+     * 这一类的**行图标**（第 454 轮）。
+     *
+     * <p>★ 为什么值得单列一处：原来所有行都走 `item_msav`（没有图标），13 份里 5 个模组、
+     *   2 个版本、几张地图长得一模一样；图标是"一眼分得清"最便宜的一件东西。
+     *   补丁用 `ic_mod` —— 与版本页「补丁」那一行同一枚，不新画。</p>
+     */
+    static int iconOf(Trash.Kind kind) {
+        if (kind == null) return R.drawable.ic_zip;
+        switch (kind) {
+            case MAP: return R.drawable.ic_map;
+            case MOD: return R.drawable.ic_mod;
+            case SAVE: return R.drawable.ic_save;
+            case SCHEM: return R.drawable.ic_schematic;
+            case SLOT: return R.drawable.ic_folder;
+            case PLUGIN: return R.drawable.ic_plugins_bar;
+            case VERSION: return R.drawable.ic_app;
+            case PATCH: return R.drawable.ic_mod;
+            default: return R.drawable.ic_zip;
+        }
+    }
+
+    /**
+     * 行尾徽标（第 454 轮）。现在只有一种：只剩登记、APK 已不在的游戏版本。
+     *
+     * <p>★ 徽标说完了就别在正文复述（`line` 里同时**不写体积**：那个数字是 0，写了反而误导）。</p>
+     */
+    static String badge(Context c, Trash.Item it) {
+        if (it != null && it.kind == Trash.Kind.VERSION && !Trash.versionHasApk(it)) {
+            return Trans.get(c, R.string.trash_missing_payload);
+        }
+        return null;
+    }
+
+    /** 页脚的保留策略（第 454 轮）：天数 / 普通份数 / 整槽份数**都读当前设置**，不写死。 */
+    static String keepLine(Context c) {
+        return Trans.get(c, R.string.trash_keep_fmt,
+                Trash.keepDays(), Trash.keep(), Trash.keepSlots());
+    }
+
+    /**
      * 筛选清单的**显示顺序**（2026-10-25 用户：「能不能给中转站加一个分类」）。
      *
      * <p>不按 `Trash.Kind` 的声明顺序：那四个"内容类"（存档 / 地图 / 蓝图 / 模组）排前面、
@@ -119,7 +159,11 @@ public final class TrashText {
                 && it.kind != Trash.Kind.VERSION && it.kind != Trash.Kind.PATCH) {
             sb.append(" · ").append(fromLabel(c, it));
         }
-        sb.append(" · ").append(Util.formatSize(it.bytes));
+        // ★ 只剩登记的版本（原件缺失）不写体积：那是个 0 / 旧数，写了反而像"这份是空的"。
+        //   徽标已经说了「原件缺失」，这里少一格即可（徽标说完了就别在正文复述）。
+        if (!(it.kind == Trash.Kind.VERSION && !Trash.versionHasApk(it))) {
+            sb.append(" · ").append(Util.formatSize(it.bytes));
+        }
         if (it.kind == Trash.Kind.SLOT && it.files > 0) {
             sb.append(" · ").append(Trans.get(c, R.string.trash_files_fmt, it.files));
         }

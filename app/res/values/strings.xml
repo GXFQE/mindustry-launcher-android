@@ -1488,6 +1488,39 @@
     <string name="trash_search_empty">Nothing matches — clear the search box to see everything.</string>
     <string name="trash_filter_empty">Nothing in this category. Switch back to All to see the rest.</string>
     <string name="trash_filter_nothing">Nothing in the trash yet, no need to filter.</string>
+
+    <!-- 第 454 轮（用户：「中转站是最奇怪的页面，感觉就很半成品」）：批量放回 / 批量彻底删除 /
+         合并版「筛选与排序」/ 保留策略页脚 / 只剩登记的游戏版本。 -->
+    <string name="trash_filter_type">Type</string>
+    <string name="trash_filtered_fmt">Showing %1$d / %2$d (filtered)</string>
+    <string name="trash_batch_restore">Put several back…</string>
+    <string name="trash_batch_restore_title">Put back</string>
+    <string name="trash_batch_restore_sub">Each one goes back where it came from</string>
+    <string name="trash_batch_restore_head_fmt">%1$d in total · tick what to put back</string>
+    <string name="trash_batch_restore_confirm_fmt">Put these %1$d back where they came from?</string>
+    <string name="trash_batch_restore_btn_fmt">Put back (%1$d)</string>
+    <string name="trash_batch_restore_none">Nothing to put back</string>
+    <string name="trash_batch_restore_blocked">can\'t go back</string>
+    <string name="trash_batch_restore_done_title">Put back</string>
+    <string name="trash_batch_restore_done_fmt">Put back %1$d</string>
+    <string name="trash_batch_restore_not_back_fmt">%1$d could not be put back and stay in the transfer station: the source slot is gone, the original file is missing, or the file itself cannot be restored.</string>
+    <string name="trash_batch_restore_taken_title">Some names are already there</string>
+    <string name="trash_batch_restore_taken_msg_fmt">%1$d of them already exist in the target slot.\n\nReplacing moves the existing one into the transfer station (it is not deleted). %2$d have been put back.</string>
+    <string name="trash_batch_restore_skip_btn">Skip these</string>
+    <string name="trash_batch_restore_replace_btn">Replace these</string>
+    <string name="trash_batch_delete">Delete for good…</string>
+    <string name="trash_batch_delete_title">Delete for good</string>
+    <string name="trash_batch_delete_sub">Multi-select; deleted outright, no way back</string>
+    <string name="trash_batch_delete_head_fmt">%1$d in total · tick what to delete for good</string>
+    <string name="trash_batch_delete_btn_fmt">Delete for good (%1$d)</string>
+    <string name="trash_batch_delete_confirm_title">Delete for good?</string>
+    <string name="trash_batch_delete_confirm_fmt">Delete %1$d items (%2$s) for good?\n\nThis cannot be undone.</string>
+    <string name="trash_batch_delete_done_fmt">Deleted %1$d for good</string>
+    <string name="trash_batch_delete_fail_fmt">%1$d could not be deleted, still in the transfer station</string>
+    <string name="trash_missing_payload">file missing</string>
+    <string name="trash_actions_missing_fmt">Only the record is left: the APK is gone, so it cannot be put back.</string>
+    <string name="trash_keep_fmt">Old items here are cleaned up automatically: after %1$d days, or when there are more than %2$d normal items / %3$d whole slots, the oldest go first; the newest one is always kept.</string>
+
     <string name="trash_empty_all">Empty the transfer station</string>
     <string name="trash_empty_all_sub">Deletes everything here for good</string>
     <string name="trash_empty_confirm_title">Delete all permanently?</string>

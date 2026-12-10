@@ -50,21 +50,24 @@ public class TrashActivity extends BaseActivity {
     private TextView mHead;
     private TextView mEmpty;
     private android.view.ViewGroup mList;
-    private MsavListAdapter mAdapter;
+    private TrashListAdapter mAdapter;
     /** 行单击（容器形态没有 `OnItemClickListener`，见 `onCreate`） */
-    private MsavListAdapter.RowClick mRowClick;
+    private TrashListAdapter.RowClick mRowClick;
     /** 当前列表（点第几项 ⇒ 拿哪一份） */
     private List<Trash.Item> mItems;
     /** 全部条目（筛选前的底稿；筛选只改显示，不动数据） */
     private List<Trash.Item> mAll;
-    /** 「按类型筛选」那一行的副标题（显示当前选了哪一类） */
+    /** 「筛选与排序」那一行的副标题（第 454 轮：排序与筛选合并成一行，显示两样东西） */
     private TextView mFilterSub;
-    /** 「排序」那一行的副标题（第 418 轮：显示当前档位） */
-    private TextView mSortSub;
+    /** 筛选状态行（第 454 轮）：只有真的在筛时才显示 */
+    private TextView mFiltered;
+    /** 保留策略页脚（第 454 轮）：读当前设置实拼，**不写死**默认值 */
+    private TextView mKeep;
     /** 当前排序方式（{@link Trash#SORT_TIME} / {@code SORT_NAME} / {@code SORT_SIZE}）；纯显示层 */
     private int mSort = Trash.SORT_TIME;
-    /** 当前分类；null = 全部 */
-    private Trash.Kind mKind;
+    /** 当前分类（第 454 轮由单选改成多选；空 = 全部。同一列表里勾多个 = 或） */
+    private final java.util.LinkedHashSet<Trash.Kind> mKinds =
+            new java.util.LinkedHashSet<Trash.Kind>();
     /** 搜索框与关键词（第 423 轮，用户：「我觉得需要给中转站也加上搜索」）；空 = 不筛 */
     private EditText mSearch;
     private String mQuery = "";
@@ -85,27 +88,33 @@ public class TrashActivity extends BaseActivity {
         mList = (android.view.ViewGroup) root.findViewById(R.id.trash_list);
         mHead.setText(Trans.get(TrashActivity.this, R.string.trash_scanning));
 
+        // ★ 第 454 轮：两个批量入口排在最前（与四个内容页的「批量删除」同一个形状：
+        //   都是"勾几份、一次干完"）；清空（最大范围、不可逆）压到末行。
+        Util.bindAction(root, R.id.row_trash_restore_all, R.drawable.ic_backup,
+                R.string.trash_batch_restore, R.string.trash_batch_restore_sub, new Runnable() {
+                    @Override public void run() { promptBatchRestore(); }
+                });
+        Util.bindAction(root, R.id.row_trash_delete_all, R.drawable.ic_trash,
+                R.string.trash_batch_delete, R.string.trash_batch_delete_sub, new Runnable() {
+                    @Override public void run() { promptBatchDelete(); }
+                });
+
+        // ★ 第 454 轮：排序与筛选**合并成一行**（用户 2026-10-25「能不能加一个分类」+
+        //   第 418 轮「缺排序」本来各占一格，而它们管的是同一件事：这一屏显示哪几份、什么顺序）。
+        //   形态照抄四个内容页的「筛选与排序」：一列可点行 + 二级多选。
+        View rowFilter = Util.bindActionValue(root, R.id.row_trash_filter, R.drawable.ic_select_all,
+                R.string.mods_filter_title, new Runnable() {
+                    @Override public void run() { pickFilterAndSort(); }
+                });
+        mFilterSub = (TextView) rowFilter.findViewById(R.id.act_sub);
+
         Util.bindAction(root, R.id.row_trash_empty_all, R.drawable.ic_trash,
                 R.string.trash_empty_all, R.string.trash_empty_all_sub, new Runnable() {
                     @Override public void run() { confirmEmptyAll(); }
                 });
 
-        // ★ 2026-10-25 用户：「能不能给中转站加一个分类」⇒ 按类型筛选。
-        //   形态照抄模组页的「筛选」行（动作卡里一行 + 单选弹窗），不另造控件：
-        //   副标题动态显示当前分类与份数，所以用 `bindActionValue`。
-        View rowFilter = Util.bindActionValue(root, R.id.row_trash_filter, R.drawable.ic_select_all,
-                R.string.trash_filter_title, new Runnable() {
-                    @Override public void run() { pickFilter(); }
-                });
-        mFilterSub = (TextView) rowFilter.findViewById(R.id.act_sub);
-
-        // ★ 2026-11-23（第 418 轮，用户「中转站缺排序」）：形态与上面那行"筛选"完全一致
-        //   （动作卡一行 + 单选弹窗 + 副标题显当前档位），不另造控件。
-        View rowSort = Util.bindActionValue(root, R.id.row_trash_sort, R.drawable.ic_sort,
-                R.string.trash_sort_title, new Runnable() {
-                    @Override public void run() { pickSort(); }
-                });
-        mSortSub = (TextView) rowSort.findViewById(R.id.act_sub);
+        mFiltered = (TextView) root.findViewById(R.id.trash_filtered);
+        mKeep = (TextView) root.findViewById(R.id.trash_keep);
 
         // ★ 第 423 轮（用户「我觉得需要给中转站也加上搜索」）：与地图 / 模组 / 蓝图 / 存档
         //   同一个形状 —— 纯前端过滤（`mAll` 是底稿，搜索只改显示），提示语走 `Trans.bind`。
@@ -118,7 +127,7 @@ public class TrashActivity extends BaseActivity {
         });
         Trans.bind(root, R.id.trash_search, R.string.trash_search_hint);
 
-        mRowClick = new MsavListAdapter.RowClick() {
+        mRowClick = new TrashListAdapter.RowClick() {
             @Override public void onRow(int pos) {
                 if (mItems != null && pos >= 0 && pos < mItems.size()) showActions(mItems.get(pos));
             }
@@ -165,18 +174,25 @@ public class TrashActivity extends BaseActivity {
     }
 
     /**
-     * 主线程：按当前分类**只改显示**，重画表头 / 列表 / 空态 / 筛选行副标题。
+     * 主线程：按当前筛选**只改显示**，重画表头 / 列表 / 空态 / 筛选状态 / 副标题 / 页脚。
      *
-     * <p>★ 分类是纯显示层（`mAll` 才是底稿）：切分类不走后台、不重扫、不改变任何一项的状态。
-     *   份数与体积跟着**筛出来的那几份**走（表头说"共 3 份 · 4.2 MB"就得是这 3 份的 4.2 MB）。
+     * <p>★ 筛选是纯显示层（`mAll` 才是底稿）：换分类不走后台、不重扫、不改变任何一项的状态。
+     *   份数与体积跟着**筛出来的那几份**走（表头说"共 3 份 · 4.2 MB"就得是这 3 份的 4.2 MB）。</p>
      */
     private void render() {
         List<Trash.Item> all = (mAll == null) ? new java.util.ArrayList<Trash.Item>() : mAll;
+        // ★ 第 454 轮：分类多选之后，某一类可能刚被放回 / 删光 ⇒ 自动把它从筛选中摘掉，
+        //   否则会出现"筛选行写着地图、列表却空着、而站里明明有别的东西"。
+        if (!mKinds.isEmpty()) {
+            java.util.Set<Trash.Kind> present = new java.util.HashSet<Trash.Kind>();
+            for (Trash.Item it : all) present.add(it.kind);
+            mKinds.retainAll(present);
+        }
         List<Trash.Item> shown = new java.util.ArrayList<Trash.Item>();
         long bytes = 0;
         final boolean searching = !mQuery.trim().isEmpty();
         for (Trash.Item it : all) {
-            if ((mKind == null || it.kind == mKind) && TrashText.matches(it, mQuery)) {
+            if ((mKinds.isEmpty() || mKinds.contains(it.kind)) && TrashText.matches(it, mQuery)) {
                 shown.add(it);
                 bytes += it.bytes;
             }
@@ -187,119 +203,140 @@ public class TrashActivity extends BaseActivity {
 
         String[] titles = new String[shown.size()];
         String[] subs = new String[shown.size()];
+        int[] icons = new int[shown.size()];
+        String[] badges = new String[shown.size()];
         for (int i = 0; i < shown.size(); i++) {
             Trash.Item it = shown.get(i);
             titles[i] = TrashText.title(it);
             subs[i] = TrashText.line(TrashActivity.this, it);
+            icons[i] = TrashText.iconOf(it.kind);
+            badges[i] = TrashText.badge(TrashActivity.this, it);
         }
         mHead.setText(TrashText.head(TrashActivity.this, shown.size(), bytes));
-        mAdapter = new MsavListAdapter(TrashActivity.this, titles, subs);
+        mAdapter = new TrashListAdapter(this, titles, subs, icons, badges);
         mAdapter.fillInto(mList, mRowClick);
 
         // ★ 空态：整块**收掉**不放空框（用户 2026-10-04 的口径）。
-        //   两种空要说清是哪种：站里本来就没东西 / 这一类里没东西（换个分类还能看到）。
+        //   三种空要分开说：站里本来就没东西 / 搜索没命中（清框就能回来）/ 这一类空。
         if (mEmpty != null) {
             boolean empty = shown.isEmpty();
             mEmpty.setVisibility(empty ? View.VISIBLE : View.GONE);
             if (empty) {
-                // 三种空要分开说：站里本来就没东西 / 搜索没命中（清框就能回来）/ 这一类空
                 mEmpty.setText(Trans.get(TrashActivity.this,
                         all.isEmpty() ? R.string.trash_empty
                                 : searching ? R.string.trash_search_empty
                                 : R.string.trash_filter_empty));
             }
         }
-        if (mFilterSub != null) {
-            mFilterSub.setText(Trans.get(TrashActivity.this, R.string.trash_filter_item_fmt,
-                    TrashText.kindLabel(TrashActivity.this, mKind), shown.size()));
+        final boolean filtering = !mKinds.isEmpty() || searching;
+        if (mFiltered != null) {
+            mFiltered.setVisibility(filtering ? View.VISIBLE : View.GONE);
+            if (filtering) {
+                mFiltered.setText(Trans.get(TrashActivity.this, R.string.trash_filtered_fmt,
+                        shown.size(), all.size()));
+            }
         }
-        if (mSortSub != null) mSortSub.setText(sortLabel());
+        if (mFilterSub != null) {
+            mFilterSub.setText(Trans.get(TrashActivity.this, R.string.list_filter_row_fmt,
+                    Trans.get(TrashActivity.this, R.string.trash_filter_type), kindsSummary()));
+        }
+        // 页脚每画一次就重读一次设置（用户可能刚在设置页改了天数 / 份数）
+        if (mKeep != null) mKeep.setText(TrashText.keepLine(TrashActivity.this));
     }
 
-    /** 当前排序档位的人话（三档与地图 / 蓝图 / 存档同词，"时间"只有中转站有）。 */
-    private CharSequence sortLabel() {
-        int res = mSort == Trash.SORT_NAME ? R.string.mods_filter_sort_name
-                : mSort == Trash.SORT_SIZE ? R.string.mods_filter_sort_size
+    /** 排序档位的人话（三档与地图 / 蓝图 / 存档同词，"时间"只有中转站有）。 */
+    private CharSequence sortText(int sort) {
+        int res = sort == Trash.SORT_NAME ? R.string.mods_filter_sort_name
+                : sort == Trash.SORT_SIZE ? R.string.mods_filter_sort_size
                 : R.string.trash_sort_time;
         return Trans.get(TrashActivity.this, res);
     }
 
-    /**
-     * 选排序（第 418 轮用户「中转站缺排序」）。
-     *
-     * <p>与「筛选」同一形态：{@code setSingleChoiceItems} 单选、选中即关窗重排，
-     * **不配正文**（HONOR 上 `setMessage` + 列表同现会让列表整块不渲染，`docs/flows/20` §20.5）。
-     * 排序只是重排 `mAll` 的显示副本（{@link Trash#sorted}），**一个文件都不碰**。
-     */
-    private void pickSort() {
-        final int[] opts = { Trash.SORT_TIME, Trash.SORT_NAME, Trash.SORT_SIZE };
-        final CharSequence[] labels = new CharSequence[opts.length];
-        int checked = 0;
-        for (int i = 0; i < opts.length; i++) {
-            labels[i] = Trans.get(TrashActivity.this, opts[i] == Trash.SORT_NAME
-                    ? R.string.mods_filter_sort_name
-                    : opts[i] == Trash.SORT_SIZE ? R.string.mods_filter_sort_size
-                    : R.string.trash_sort_time);
-            if (opts[i] == mSort) checked = i;
+    /** 当前筛选的人话：「全部」/「地图 · 存档」（第 454 轮：多选之后按 filterOrder 的顺序拼）。 */
+    private String kindsSummary() {
+        if (mKinds.isEmpty()) return Trans.get(TrashActivity.this, R.string.list_filter_all);
+        java.util.List<String> parts = new java.util.ArrayList<String>();
+        for (Trash.Kind k : TrashText.filterOrder()) {
+            if (mKinds.contains(k)) parts.add(TrashText.kindLabel(TrashActivity.this, k));
         }
-        new AlertDialog.Builder(TrashActivity.this)
-                .setTitle(R.string.trash_sort_title)
-                .setSingleChoiceItems(labels, checked, new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int which) {
-                        mSort = opts[which];
-                        d.dismiss();
-                        render();
-                    }
-                })
-                .setPositiveButton(R.string.cancel, null)
-                .show();
+        return ListQuery.joinFmt(parts,
+                Trans.get(TrashActivity.this, R.string.list_filter_pair_fmt));
     }
 
     /**
-     * 选分类（2026-10-25 用户：「能不能给中转站加一个分类」）。
+     * 「筛选与排序」（第 454 轮合并版，形态照抄四个内容页的 {@link Sheet}）：
+     * 上半是三个排序档（✓ 标当前档），下半是「类型：…」一行 —— 点开二级多选。
      *
-     * <p>只列**真有东西**的那几类（外加「全部」）—— 列一个点进去空的分类等于骗人；
-     * 顺序由 {@link TrashText#filterOrder()} 定（内容类在前、认不出的垫底）。
-     * ★ 弹窗只用 `setSingleChoiceItems`、**不配正文**（HONOR 上 `setMessage` + 列表同现
-     *   会让列表整块不渲染，`docs/flows/20` §20.5）。
+     * <p>★ 为什么合并：原来「排序」「按类型筛选」各占一格动作卡，而它们管的是同一件事；
+     *   四个内容页早就是一行了，只有中转站还分成两行（用户：「UI 风格和其他页面也不一样」）。</p>
      */
-    private void pickFilter() {
+    private void pickFilterAndSort() {
+        final java.util.List<String> labels = new java.util.ArrayList<String>();
+        final java.util.List<Runnable> acts = new java.util.ArrayList<Runnable>();
+        final String tick = "✓ ";
+        final int[] opts = { Trash.SORT_TIME, Trash.SORT_NAME, Trash.SORT_SIZE };
+        for (final int opt : opts) {
+            labels.add((mSort == opt ? tick : "") + sortText(opt));
+            acts.add(new Runnable() {
+                @Override public void run() {
+                    mSort = opt;
+                    render();
+                }
+            });
+        }
+        final int gapAt = labels.size();
+        labels.add(Trans.get(TrashActivity.this, R.string.list_filter_row_fmt,
+                Trans.get(TrashActivity.this, R.string.trash_filter_type), kindsSummary()));
+        acts.add(new Runnable() {
+            @Override public void run() { pickKinds(); }
+        });
+        Sheet.show(this, R.string.mods_filter_title, labels, acts, gapAt);
+    }
+
+    /**
+     * 二级：勾几个类型（同一个列表里勾多个 = 或；一个都不勾 = 全部）。
+     *
+     * <p>只列**真有东西**的那几类 —— 列一个点进去空的分类等于骗人；
+     * 顺序由 {@link TrashText#filterOrder()} 定（内容类在前、认不出的垫底）。</p>
+     */
+    private void pickKinds() {
         final List<Trash.Item> all = (mAll == null) ? new java.util.ArrayList<Trash.Item>() : mAll;
         final java.util.List<Trash.Kind> kinds = new java.util.ArrayList<Trash.Kind>();
-        final java.util.List<String> labels = new java.util.ArrayList<String>();
-        labels.add(Trans.get(TrashActivity.this, R.string.trash_filter_item_fmt,
-                Trans.get(TrashActivity.this, R.string.trash_filter_all), all.size()));
-        kinds.add(null);
         for (Trash.Kind k : TrashText.filterOrder()) {
-            int n = 0;
-            for (Trash.Item it : all) if (it.kind == k) n++;
-            if (n == 0) continue;
-            labels.add(Trans.get(TrashActivity.this, R.string.trash_filter_item_fmt,
-                    TrashText.kindLabel(TrashActivity.this, k), n));
-            kinds.add(k);
+            if (countOf(all, k) > 0) kinds.add(k);
         }
-        if (labels.size() <= 1) {
+        if (kinds.isEmpty()) {
             // 站里没东西：不给一个只有「全部」的弹窗
             Toast.makeText(TrashActivity.this, Trans.get(TrashActivity.this, R.string.trash_filter_nothing),
                     Toast.LENGTH_SHORT).show();
             return;
         }
-        int checked = 0;
+        String[] titles = new String[kinds.size()];
+        boolean[] preset = new boolean[kinds.size()];
         for (int i = 0; i < kinds.size(); i++) {
-            if (kinds.get(i) == mKind) { checked = i; break; }
+            titles[i] = Trans.get(TrashActivity.this, R.string.trash_filter_item_fmt,
+                    TrashText.kindLabel(TrashActivity.this, kinds.get(i)), countOf(all, kinds.get(i)));
+            preset[i] = mKinds.contains(kinds.get(i));
         }
-        new AlertDialog.Builder(TrashActivity.this)
-                .setTitle(R.string.trash_filter_title)
-                .setSingleChoiceItems(labels.toArray(new CharSequence[0]), checked,
-                        new DialogInterface.OnClickListener() {
-                            @Override public void onClick(DialogInterface d, int which) {
-                                mKind = kinds.get(which);
-                                d.dismiss();
-                                render();
+        BatchIo.pickFilter(this, R.string.trash_filter_title, titles, preset,
+                R.string.list_filter_ok_fmt, true, new BatchIo.OnPick() {
+                    @Override public void onPick(List<Integer> idx, CardStack card) {
+                        mKinds.clear();
+                        if (idx != null) {
+                            for (Integer i : idx) {
+                                if (i != null && i >= 0 && i < kinds.size()) mKinds.add(kinds.get(i));
                             }
-                        })
-                .setPositiveButton(R.string.cancel, null)
-                .show();
+                        }
+                        render();
+                    }
+                });
+    }
+
+    /** 某类在**全部**里有多少份（筛选二级列表的副标题用） */
+    private static int countOf(List<Trash.Item> all, Trash.Kind kind) {
+        int n = 0;
+        for (int i = 0; i < all.size(); i++) if (all.get(i).kind == kind) n++;
+        return n;
     }
 
     // ── 一项的动作 ────────────────────────────────────────────────────────
@@ -328,12 +365,17 @@ public class TrashActivity extends BaseActivity {
     }
 
     private void showActions(final Trash.Item it) {
+        // 正文按"这一项还能做什么"分岔：别给只剩登记的版本写"放回去游戏里就又能看到它"，
+        // 那一条根本没有「放回去」按钮（用户会去点一个不存在的东西）。
         String body = TrashText.line(this, it);
         if (it.kind == Trash.Kind.OTHER) {
             body = body + "\n\n" + Trans.get(TrashActivity.this, R.string.trash_reason_no_kind);
         } else if (it.kind == Trash.Kind.PATCH) {
             // ★ 第 357 轮：补丁放回的是**补丁库**，不是"游戏里又能看到它"
             body = Trans.get(TrashActivity.this, R.string.trash_actions_msg_patch_fmt, body);
+        } else if (it.kind == Trash.Kind.VERSION && !Trash.versionHasApk(it)) {
+            // ★ 第 454 轮：只剩登记的版本 —— 只说"为什么放不回去"，不提"放回去会怎样"
+            body = body + "\n\n" + Trans.get(TrashActivity.this, R.string.trash_actions_missing_fmt);
         } else {
             body = Trans.get(TrashActivity.this, R.string.trash_actions_msg_fmt, body);
         }
@@ -347,7 +389,7 @@ public class TrashActivity extends BaseActivity {
         btns.add(new CardStack.Btn(Trans.get(this, R.string.trash_delete_one), new Runnable() {
             @Override public void run() { confirmDeleteOne(it); }
         }));
-        if (it.kind != Trash.Kind.OTHER) {
+        if (Trash.canRestore(it)) {
             btns.add(new CardStack.Btn(Trans.get(this, R.string.trash_restore), new Runnable() {
                 @Override public void run() {
                     if (it.kind == Trash.Kind.SLOT) confirmRestoreSlot(it);
@@ -365,27 +407,16 @@ public class TrashActivity extends BaseActivity {
                 btns.toArray(new CardStack.Btn[0]));
     }
 
-    /** 放回哪个槽：默认勾**来源槽**（旧条目认不出槽 ⇒ 不勾，让用户自己选） */
+    /**
+     * 放回哪个槽：默认勾**来源槽**（旧条目认不出槽 ⇒ 不勾，让用户自己选）。
+     *
+     * <p>★ 第 454 轮：选完槽直接放回，不再多一张"确认放回？"—— 选槽那张卡本身就是确认页
+     *   （标题写着「放回哪个槽」，按下去就是动作），中间再插一页只是让路变长。</p>
+     */
     private void askSlot(final Trash.Item it) {
         SlotOps.pickSlot(mCard, this, R.string.trash_restore_pick_title, it.slot, new SlotOps.SlotPick() {
-            @Override public void onPicked(String slot) { confirmRestore(it, slot); }
+            @Override public void onPicked(String slot) { doRestore(it, slot, false); }
         });
-    }
-
-    private void confirmRestore(final Trash.Item it, final String slot) {
-        final CardStack[] ref = new CardStack[1];
-        ref[0] = open(Trans.get(this, R.string.trash_restore_confirm_title),
-                CardStack.text(this, Trans.get(this, R.string.trash_restore_confirm_fmt,
-                        TrashText.title(it), slot)),
-                new CardStack.Btn(Trans.get(this, R.string.cancel), new Runnable() {
-                    @Override public void run() { ref[0].dismiss(); }
-                }),
-                new CardStack.Btn(Trans.get(this, R.string.trash_restore), new Runnable() {
-                    @Override public void run() {
-                        ref[0].dismiss();
-                        doRestore(it, slot, false);
-                    }
-                }));
     }
 
     /** 整槽：放回去 = 回到**它自己那个槽名**（不选槽；名字被占时下一步会问"换个名字"） */
@@ -734,6 +765,270 @@ public class TrashActivity extends BaseActivity {
                 });
             }
         }, "trash-empty").start();
+    }
+
+    // ── 批量（多选） ──────────────────────────────────────────────────────
+
+    /**
+     * 批量放回（第 454 轮）：勾几份，各自回**它原来的槽**。
+     *
+     * <p>与单份放回的差别：单份走"选槽"（可以放到别的槽），批量是"各自回原处"——
+     * 来源槽认不出、来源槽已经没了、只剩登记的版本，这些**勾得中但放不回去**：
+     * 副标题里当场标出来，确认页再报一次份数，**不猜**也**不挡整批**。
+     * 同名回来时统一问一次（替换 / 跳过），不逐份弹框。</p>
+     */
+    private void promptBatchRestore() {
+        if (mItems == null || mItems.isEmpty()) {
+            Toast.makeText(this, R.string.trash_batch_restore_none, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final List<Trash.Item> shown = mItems;
+        String[] titles = new String[shown.size()];
+        String[] subs = new String[shown.size()];
+        for (int i = 0; i < shown.size(); i++) {
+            Trash.Item it = shown.get(i);
+            titles[i] = TrashText.title(it);
+            String s = TrashText.line(this, it);
+            if (!Trash.restorableInPlace(this, it)) {
+                s = s + " · " + Trans.get(this, R.string.trash_batch_restore_blocked);
+            }
+            subs[i] = s;
+        }
+        BatchIo.pickMulti(this, R.string.trash_batch_restore_title,
+                Trans.get(this, R.string.trash_batch_restore_head_fmt, shown.size()),
+                titles, subs, null, null, R.string.trash_batch_restore_btn_fmt, new BatchIo.OnPick() {
+                    @Override public void onPick(List<Integer> idx, CardStack card) {
+                        if (idx == null || idx.isEmpty()) {
+                            card.dismiss();
+                            Toast.makeText(TrashActivity.this, R.string.batch_export_nothing,
+                                    Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        List<Trash.Item> picked = new java.util.ArrayList<Trash.Item>();
+                        for (Integer i : idx) if (i != null && i >= 0 && i < shown.size()) picked.add(shown.get(i));
+                        card.dismiss();
+                        confirmBatchRestore(picked);
+                    }
+                });
+    }
+
+    private void confirmBatchRestore(final List<Trash.Item> picked) {
+        if (picked == null || picked.isEmpty()) return;
+        int ok = 0;
+        for (int i = 0; i < picked.size(); i++) {
+            if (Trash.restorableInPlace(this, picked.get(i))) ok++;
+        }
+        int notBack = picked.size() - ok;
+        if (ok == 0) {
+            // 选中的都放不回去：说清是"没有可放回的"以及为什么（不弹一张空确认页）
+            String msg = Trans.get(this, R.string.trash_batch_restore_none);
+            if (notBack > 0) {
+                msg = msg + "\n\n" + Trans.get(this, R.string.trash_batch_restore_not_back_fmt, notBack);
+            }
+            alert(Trans.get(this, R.string.trash_batch_restore_title), msg);
+            return;
+        }
+        final CardStack[] ref = new CardStack[1];
+        String body = Trans.get(this, R.string.trash_batch_restore_confirm_fmt, ok);
+        if (notBack > 0) {
+            body = body + "\n\n" + Trans.get(this, R.string.trash_batch_restore_not_back_fmt, notBack);
+        }
+        ref[0] = open(Trans.get(this, R.string.trash_batch_restore_title), CardStack.text(this, body),
+                new CardStack.Btn(Trans.get(this, R.string.cancel), new Runnable() {
+                    @Override public void run() { ref[0].dismiss(); }
+                }),
+                new CardStack.Btn(Trans.get(this, R.string.trash_batch_restore_btn_fmt, ok), new Runnable() {
+                    @Override public void run() { ref[0].dismiss(); doBatchRestore(picked); }
+                }));
+    }
+
+    /** 批量放回的结果（后台算好，只把两个数交回 UI 线程） */
+    private static final class BatchRestoreReport {
+        int restored;
+        int notBack;
+    }
+
+    private void doBatchRestore(final List<Trash.Item> picked) {
+        Work.begin(this, R.string.trash_batch_restore);
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final BatchRestoreReport rep = new BatchRestoreReport();
+                final List<Trash.Item> taken = new java.util.ArrayList<Trash.Item>();
+                for (int i = 0; i < picked.size(); i++) {
+                    Trash.Item it = picked.get(i);
+                    // 判据只在一处：勾选时能勾的，这里按同一份判据再算（两处各判一次迟早漂）
+                    if (!Trash.restorableInPlace(TrashActivity.this, it)) {
+                        rep.notBack++;
+                        continue;
+                    }
+                    Trash.Result r = restoreOne(it, false);
+                    if (r == null) {
+                        rep.notBack++;
+                    } else if (r.ok) {
+                        rep.restored++;
+                    } else if (r.errCode == Trash.Result.T_NAME_TAKEN) {
+                        taken.add(it);
+                    } else {
+                        rep.notBack++;
+                    }
+                }
+                Work.end(TrashActivity.this);
+                final List<Trash.Item> pending = taken;
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (Util.dead(TrashActivity.this)) return;
+                        if (!pending.isEmpty()) {
+                            askBatchOverwrite(pending, rep);
+                            return;
+                        }
+                        showBatchRestoreResult(rep);
+                    }
+                });
+            }
+        }, "trash-batch-restore").start();
+    }
+
+    /** 一份：内容类回它自己的槽；整槽 / 插件 / 版本 / 补丁走各自的恢复路径 */
+    private Trash.Result restoreOne(Trash.Item it, boolean overwrite) {
+        if (it.kind == Trash.Kind.SLOT) {
+            // 整槽回到它自己那个名字；`restoreFrom` 里已经带了「当前槽 / 游戏在跑」两道门
+            return Trash.restoreFrom(this, it, TrashText.title(it), overwrite);
+        }
+        if (it.kind == Trash.Kind.VERSION) return Importer.restoreVersion(this, it);
+        if (it.kind == Trash.Kind.PLUGIN) return Trash.restorePlugin(this, it);
+        if (it.kind == Trash.Kind.PATCH) return Trash.restorePatch(this, it);
+        if (it.kind == Trash.Kind.OTHER || it.slot == null || it.slot.trim().isEmpty()) return null;
+        return Trash.restoreFrom(this, it, it.slot, overwrite);
+    }
+
+    /** 同名统一问一次：替换 / 跳过（替换 = 旧件**再进一次中转站**，不丢东西） */
+    private void askBatchOverwrite(final List<Trash.Item> taken, final BatchRestoreReport rep) {
+        final CardStack[] ref = new CardStack[1];
+        ref[0] = open(Trans.get(this, R.string.trash_batch_restore_taken_title),
+                CardStack.text(this, Trans.get(this, R.string.trash_batch_restore_taken_msg_fmt,
+                        taken.size(), rep.restored)),
+                new CardStack.Btn(Trans.get(this, R.string.trash_batch_restore_skip_btn), new Runnable() {
+                    @Override public void run() {
+                        ref[0].dismiss();
+                        rep.notBack += taken.size();
+                        showBatchRestoreResult(rep);
+                    }
+                }),
+                new CardStack.Btn(Trans.get(this, R.string.trash_batch_restore_replace_btn), new Runnable() {
+                    @Override public void run() {
+                        ref[0].dismiss();
+                        doBatchReplace(taken, rep);
+                    }
+                }));
+    }
+
+    private void doBatchReplace(final List<Trash.Item> taken, final BatchRestoreReport rep) {
+        Work.begin(this, R.string.trash_batch_restore);
+        new Thread(new Runnable() {
+            @Override public void run() {
+                for (int i = 0; i < taken.size(); i++) {
+                    Trash.Result r = restoreOne(taken.get(i), true);
+                    if (r != null && r.ok) rep.restored++; else rep.notBack++;
+                }
+                Work.end(TrashActivity.this);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (Util.dead(TrashActivity.this)) return;
+                        showBatchRestoreResult(rep);
+                    }
+                });
+            }
+        }, "trash-batch-replace").start();
+    }
+
+    private void showBatchRestoreResult(BatchRestoreReport rep) {
+        String msg = Trans.get(this, R.string.trash_batch_restore_done_fmt, rep.restored);
+        if (rep.notBack > 0) {
+            msg = msg + "\n\n" + Trans.get(this, R.string.trash_batch_restore_not_back_fmt, rep.notBack);
+        }
+        alert(Trans.get(this, R.string.trash_batch_restore_done_title), msg);
+        scan();
+    }
+
+    /**
+     * 批量彻底删除（第 454 轮）：**不经过中转站**，勾中的直接删。
+     * 与"清空"的区别是范围：清空 = 整个站，这里 = 勾中的那几份。
+     */
+    private void promptBatchDelete() {
+        if (mItems == null || mItems.isEmpty()) {
+            Toast.makeText(this, R.string.batch_export_nothing, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final List<Trash.Item> shown = mItems;
+        String[] titles = new String[shown.size()];
+        String[] subs = new String[shown.size()];
+        for (int i = 0; i < shown.size(); i++) {
+            titles[i] = TrashText.title(shown.get(i));
+            subs[i] = TrashText.line(this, shown.get(i));
+        }
+        BatchIo.pickMulti(this, R.string.trash_batch_delete_title,
+                Trans.get(this, R.string.trash_batch_delete_head_fmt, shown.size()),
+                titles, subs, null, null, R.string.trash_batch_delete_btn_fmt, new BatchIo.OnPick() {
+                    @Override public void onPick(List<Integer> idx, final CardStack card) {
+                        if (idx == null || idx.isEmpty()) {
+                            card.dismiss();
+                            Toast.makeText(TrashActivity.this, R.string.batch_export_nothing,
+                                    Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        final List<Trash.Item> picked = new java.util.ArrayList<Trash.Item>();
+                        long bytes = 0;
+                        for (Integer i : idx) {
+                            if (i != null && i >= 0 && i < shown.size()) {
+                                picked.add(shown.get(i));
+                                bytes += shown.get(i).bytes;
+                            }
+                        }
+                        // 勾选框那张卡原地换页成确认页（`pickMulti` 自己不关：确认要带份数）
+                        card.replace(Trans.get(TrashActivity.this, R.string.trash_batch_delete_confirm_title),
+                                Trans.get(TrashActivity.this, R.string.trash_batch_delete_confirm_fmt,
+                                        picked.size(), Util.formatSize(bytes)),
+                                new CardStack.Btn(Trans.get(TrashActivity.this, R.string.cancel),
+                                        new Runnable() {
+                                            @Override public void run() { card.dismiss(); }
+                                        }),
+                                new CardStack.Btn(Trans.get(TrashActivity.this, R.string.delete_forever),
+                                        new Runnable() {
+                                            @Override public void run() { doBatchDelete(picked, card); }
+                                        }));
+                    }
+                });
+    }
+
+    private void doBatchDelete(final List<Trash.Item> picked, final CardStack card) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                int ok = 0, fail = 0;
+                boolean hadSlot = false;
+                for (int i = 0; i < picked.size(); i++) {
+                    Trash.Item it = picked.get(i);
+                    if (it.kind == Trash.Kind.SLOT) hadSlot = true;
+                    Trash.Result r = Trash.remove(it.path, it.path.getParentFile());
+                    if (r.ok) ok++; else fail++;
+                }
+                // 与单份删除同一条：整槽被彻底删掉 ⇒ 它引用的对象池对象到这一刻才真的没人引用
+                if (ok > 0 && hadSlot) Backup.scheduleGc(TrashActivity.this);
+                final int nOk = ok, nFail = fail;
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (Util.dead(TrashActivity.this)) return;
+                        if (card.isShowing()) card.dismiss();
+                        String msg = Trans.get(TrashActivity.this, R.string.trash_batch_delete_done_fmt, nOk);
+                        if (nFail > 0) {
+                            msg = msg + "\n\n" + Trans.get(TrashActivity.this,
+                                    R.string.trash_batch_delete_fail_fmt, nFail);
+                        }
+                        alert(Trans.get(TrashActivity.this, R.string.trash_batch_delete_title), msg);
+                        scan();
+                    }
+                });
+            }
+        }, "trash-batch-delete").start();
     }
 
     /** 列表里有没有"整个槽"（决定彻底删除之后要不要叫 GC —— 见 doDeleteOne 里那段注释） */

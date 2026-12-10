@@ -316,11 +316,64 @@ public final class Trash {
         return Config.get().trashKeepSlots();
     }
 
+    /**
+     * 当前保留天数（设置页可改；默认 30）。
+     *
+     * <p>★ 第 454 轮抽出来：{@link #pruneIn} 与中转站页脚的说明必须读**同一个值** ——
+     *   页脚写着"超过 30 天"而实际按别的天数清，就是拿默认值当事实说。</p>
+     */
+    public static int keepDays() {
+        return Config.get().trashKeepDays();
+    }
+
     /** 这一类留几份（只有"整个槽"另有一套 —— 见 {@link #keepSlots()}）。 */
     public static int keepFor(Kind k) {
         // 整槽 / 整个版本 / 补丁都是几十 MB 级 ⇒ 共用"整槽"那套份数（默认 3）
         // ★ 第 357 轮起补丁也进中转站（用户问的就是"补丁保留几个"）⇒ 归这一档
         return (k == Kind.SLOT || k == Kind.VERSION || k == Kind.PATCH) ? keepSlots() : keep();
+    }
+
+    /**
+     * 版本条目里还带着 `base.apk` 吗（第 454 轮）。
+     *
+     * <p>「删版本」是把**整个目录**挪进 `versions-trash/`，正常时里面有 `base.apk` + 登记 + 状态；
+     * 只剩登记、APK 已经不在的条目（删版本那条路在 CAS 收走原包后重建失败的旧账）放不回去 ——
+     * 界面必须说「原件缺失」，不能给一个按下去只会报错的「放回去」。</p>
+     */
+    public static boolean versionHasApk(Item it) {
+        return it != null && it.kind == Kind.VERSION && it.path != null
+                && new File(it.path, Importer.V_APK).isFile();
+    }
+
+    /**
+     * 这一项还有没有地方放回去。
+     *
+     * <p>判据收在一处（第 454 轮）：`Kind.OTHER` 没有落点；只剩登记的版本没有原件；
+     * 其余（地图 / 存档 / 蓝图 / 模组 / 整槽 / 插件 / 补丁 / 正常版本）都有。
+     * 界面用它决定「放回去」出不出现，批量放回也用它分流 —— 两处各判一次迟早漂。</p>
+     */
+    public static boolean canRestore(Item it) {
+        if (it == null || it.kind == Kind.OTHER) return false;
+        if (it.kind == Kind.VERSION) return versionHasApk(it);
+        return true;
+    }
+
+    /**
+     * 批量放回时，这一项能不能「各自回原处」（第 454 轮）。
+     *
+     * <p>与 {@link #canRestore} 的差别：单份放回会**问用户放到哪个槽**，所以来源槽认不出也能放；
+     * 批量是"各自回原处"，来源不明的只能先挑出来、如实报给用户，**不猜**。
+     * 内容类还要求来源槽**现在还在**（槽被删了就没有落点）。</p>
+     */
+    public static boolean restorableInPlace(Context ctx, Item it) {
+        if (!canRestore(it)) return false;
+        if (it.kind == Kind.MAP || it.kind == Kind.MOD
+                || it.kind == Kind.SAVE || it.kind == Kind.SCHEM) {
+            if (it.slot == null || it.slot.trim().isEmpty()) return false;
+            File dir = Data.dirOf(ctx, it.slot);
+            return dir != null && dir.isDirectory();
+        }
+        return true;
     }
 
     /**
@@ -330,7 +383,7 @@ public final class Trash {
      * 13 处写入路径都走这里，所以设置一改下一次挪东西进去就生效。
      */
     public static int pruneIn(File dir) {
-        return prune(dir, keepFor(kindIn(dir, "", false)), Config.get().trashKeepDays());
+        return prune(dir, keepFor(kindIn(dir, "", false)), keepDays());
     }
 
     /**
