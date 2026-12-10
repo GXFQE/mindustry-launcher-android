@@ -57,7 +57,9 @@ public class TrashActivity extends BaseActivity {
     private List<Trash.Item> mItems;
     /** 全部条目（筛选前的底稿；筛选只改显示，不动数据） */
     private List<Trash.Item> mAll;
-    /** 「筛选与排序」那一行的副标题（第 454 轮：排序与筛选合并成一行，显示两样东西） */
+    /** 「排序」那一行的副标题 */
+    private TextView mSortSub;
+    /** 「按类型筛选」那一行的副标题（类型：…） */
     private TextView mFilterSub;
     /** 筛选状态行（第 454 轮）：只有真的在筛时才显示 */
     private TextView mFiltered;
@@ -99,19 +101,18 @@ public class TrashActivity extends BaseActivity {
                     @Override public void run() { promptBatchDelete(); }
                 });
 
-        // ★ 第 454 轮：排序与筛选**合并成一行**（用户 2026-10-25「能不能加一个分类」+
-        //   第 418 轮「缺排序」本来各占一格，而它们管的是同一件事：这一屏显示哪几份、什么顺序）。
-        //   形态照抄四个内容页的「筛选与排序」：一列可点行 + 二级多选。
+        // ★ 第 454b 轮（用户「这个筛选为什么是二级页面」）：排序与筛选**各占一行、各自一层** ——
+        //   点开就是那张选择框，不再先开"筛选与排序"再点第二层。
+        View rowSort = Util.bindActionValue(root, R.id.row_trash_sort, R.drawable.ic_sort,
+                R.string.trash_sort_title, new Runnable() {
+                    @Override public void run() { pickSort(); }
+                });
+        mSortSub = (TextView) rowSort.findViewById(R.id.act_sub);
         View rowFilter = Util.bindActionValue(root, R.id.row_trash_filter, R.drawable.ic_select_all,
-                R.string.mods_filter_title, new Runnable() {
-                    @Override public void run() { pickFilterAndSort(); }
+                R.string.trash_filter_title, new Runnable() {
+                    @Override public void run() { pickKinds(); }
                 });
         mFilterSub = (TextView) rowFilter.findViewById(R.id.act_sub);
-
-        Util.bindAction(root, R.id.row_trash_empty_all, R.drawable.ic_trash,
-                R.string.trash_empty_all, R.string.trash_empty_all_sub, new Runnable() {
-                    @Override public void run() { confirmEmptyAll(); }
-                });
 
         mFiltered = (TextView) root.findViewById(R.id.trash_filtered);
         mKeep = (TextView) root.findViewById(R.id.trash_keep);
@@ -236,10 +237,8 @@ public class TrashActivity extends BaseActivity {
                         shown.size(), all.size()));
             }
         }
-        if (mFilterSub != null) {
-            mFilterSub.setText(Trans.get(TrashActivity.this, R.string.list_filter_row_fmt,
-                    Trans.get(TrashActivity.this, R.string.trash_filter_type), kindsSummary()));
-        }
+        if (mSortSub != null) mSortSub.setText(sortText(mSort));
+        if (mFilterSub != null) mFilterSub.setText(kindsSummary());
         // 页脚每画一次就重读一次设置（用户可能刚在设置页改了天数 / 份数）
         if (mKeep != null) mKeep.setText(TrashText.keepLine(TrashActivity.this));
     }
@@ -264,13 +263,12 @@ public class TrashActivity extends BaseActivity {
     }
 
     /**
-     * 「筛选与排序」（第 454 轮合并版，形态照抄四个内容页的 {@link Sheet}）：
-     * 上半是三个排序档（✓ 标当前档），下半是「类型：…」一行 —— 点开二级多选。
+     * 排序（一层）：三档单选，✓ 标当前档。
      *
-     * <p>★ 为什么合并：原来「排序」「按类型筛选」各占一格动作卡，而它们管的是同一件事；
-     *   四个内容页早就是一行了，只有中转站还分成两行（用户：「UI 风格和其他页面也不一样」）。</p>
+     * <p>★ 第 454b 轮：原来和筛选挤在同一张卡里（点开还要再点一层），用户问
+     *   「这个筛选为什么是二级页面」⇒ 拆成两行、各自一层。</p>
      */
-    private void pickFilterAndSort() {
+    private void pickSort() {
         final java.util.List<String> labels = new java.util.ArrayList<String>();
         final java.util.List<Runnable> acts = new java.util.ArrayList<Runnable>();
         final String tick = "✓ ";
@@ -284,17 +282,11 @@ public class TrashActivity extends BaseActivity {
                 }
             });
         }
-        final int gapAt = labels.size();
-        labels.add(Trans.get(TrashActivity.this, R.string.list_filter_row_fmt,
-                Trans.get(TrashActivity.this, R.string.trash_filter_type), kindsSummary()));
-        acts.add(new Runnable() {
-            @Override public void run() { pickKinds(); }
-        });
-        Sheet.show(this, R.string.mods_filter_title, labels, acts, gapAt);
+        Sheet.show(this, R.string.trash_sort_title, labels, acts, -1);
     }
 
     /**
-     * 二级：勾几个类型（同一个列表里勾多个 = 或；一个都不勾 = 全部）。
+     * 按类型筛选（一层）：勾几个类型（同一个列表里勾多个 = 或；一个都不勾 = 全部）。
      *
      * <p>只列**真有东西**的那几类 —— 列一个点进去空的分类等于骗人；
      * 顺序由 {@link TrashText#filterOrder()} 定（内容类在前、认不出的垫底）。</p>
@@ -711,60 +703,6 @@ public class TrashActivity extends BaseActivity {
                 });
             }
         }, "trash-delete").start();
-    }
-
-    /**
-     * 清空：**二次确认 + 说清份数与体积**（不可逆的动作不许只给一句"确定吗"）。
-     * ★ 份数与体积取**当前列表**（不再扫一遍盘：用户看到的数字与确认框里的必须一致）。
-     */
-    private void confirmEmptyAll() {
-        // ★★ 2026-10-25：**必须用 `mAll` 而不是 `mItems`** —— 「清空」清的是整个中转站
-        //   （`Trash.empty(allDirs)`），而 `mItems` 现在是**筛过**的那几份 ⇒ 拿它算份数会出现
-        //   "对话框说 2 份、实际删 10 份"。分类只改显示，不改这个动作的范围。
-        final List<Trash.Item> items = mAll;
-        int n = items == null ? 0 : items.size();
-        long bytes = 0;
-        for (int i = 0; i < n; i++) bytes += items.get(i).bytes;
-        if (n == 0) {
-            // 空的时候不给确认框（问一个"要不要删掉 0 份"很傻）—— 复用设置页那句通用的"没有需要清理的"
-            Toast.makeText(this, R.string.set_autoclean_none, Toast.LENGTH_SHORT).show();
-            return;
-        }
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.trash_empty_confirm_title)
-                .setMessage(Trans.get(TrashActivity.this, R.string.trash_empty_confirm_fmt, n, Util.formatSize(bytes)))
-                .setPositiveButton(R.string.delete_forever, new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) { doEmptyAll(); }
-                })
-                .setNegativeButton(R.string.cancel, null)
-                .show();
-    }
-
-    private void doEmptyAll() {
-        // 清空里如果**有整槽**，那些快照引用的对象池对象同样失去了最后的引用 ⇒ 清完叫一次 GC
-        // （理由与 doDeleteOne 里那段相同）
-        // ★ 同上：判据用全量（清空清的是整个站）
-        final boolean hadSlot = mAll != null && hasSlot(mAll);
-        new Thread(new Runnable() {
-            @Override public void run() {
-                final Trash.Result r = Trash.empty(Trash.allDirs(TrashActivity.this));
-                if (r.ok && hadSlot) Backup.scheduleGc(TrashActivity.this);
-                runOnUiThread(new Runnable() {
-                    @Override public void run() {
-                        if (Util.dead(TrashActivity.this)) return;
-                        if (r.ok) {
-                            Toast.makeText(TrashActivity.this,
-                                    Trans.get(TrashActivity.this, R.string.trash_emptied_fmt, Util.formatSize(r.bytes)),
-                                    Toast.LENGTH_LONG).show();
-                        } else {
-                            alert(Trans.get(TrashActivity.this, R.string.trash_empty_fail),
-                                    TrashText.reason(TrashActivity.this, r));
-                        }
-                        scan();
-                    }
-                });
-            }
-        }, "trash-empty").start();
     }
 
     // ── 批量（多选） ──────────────────────────────────────────────────────

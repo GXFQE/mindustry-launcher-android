@@ -83,12 +83,11 @@
             android:background="@color/divider" />
 
         <!--
-          第 418 轮（用户「中转站缺排序」）+ 第 454 轮：排序与筛选**合并成一行**
-          （与地图 / 模组 / 蓝图 / 存档四页同一个词「筛选与排序」）。
-          原来两行各占一格，而它们管的是同一件事 —— 这一屏显示哪几份、按什么顺序。
+          第 418 轮（用户「中转站缺排序」）+ 第 454 轮（用户「这个筛选为什么是二级页面」）：
+          排序与筛选**各占一行、各自一层**（点开就是那张选择框，不再套第二层）。
         -->
         <include
-            android:id="@+id/row_trash_filter"
+            android:id="@+id/row_trash_sort"
             layout="@layout/row_action"
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
@@ -99,12 +98,9 @@
             android:layout_marginStart="62dp"
             android:background="@color/divider" />
 
-        <!--
-          第 102 轮：「清空」是**不可逆**的动作，混在可点开的条目里手指一滑就点上了 ⇒ 单独一行。
-          ★ 第 454 轮起压到**末行**：它清的是整个站，按"破坏性从小到大"排，最猛的那个放最后。
-        -->
+        <!-- 按类型筛选：直接开多选框（不再先开"筛选与排序"再点第二层） -->
         <include
-            android:id="@+id/row_trash_empty_all"
+            android:id="@+id/row_trash_filter"
             layout="@layout/row_action"
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />

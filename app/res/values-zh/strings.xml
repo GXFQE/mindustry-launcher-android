@@ -1451,7 +1451,7 @@
     <string name="trash_title">中转站</string>
     <string name="trash_sub">删掉的旧文件先放这里，能再放回去</string>
     <string name="trash_head_fmt">共 %1$d 份 · %2$s</string>
-    <string name="trash_empty">还没有东西挪进来。\n删地图、删槽，或者替换模组和存档时，旧的那份会挪到这里。</string>
+    <string name="trash_empty">还没有东西挪进来。\n删掉或替换的东西会先放到这里。</string>
     <string name="trash_scanning">正在清点…</string>
     <string name="trash_scan_failed">中转站没清点出来。返回上一页再进一次试试。</string>
     <string name="trash_filter_title">按类型筛选</string>
@@ -1465,9 +1465,7 @@
     <string name="trash_filter_nothing">站里还没有东西，不用筛。</string>
 
     <!-- 第 454 轮（用户：「中转站是最奇怪的页面，感觉就很半成品」）：批量放回 / 批量彻底删除 /
-         合并版「筛选与排序」/ 保留策略页脚 / 只剩登记的游戏版本。 -->
-    <string name="trash_filter_type">类型</string>
-    <string name="trash_filtered_fmt">显示 %1$d / %2$d 份（已筛选）</string>
+         合并版「筛选与排序」/ 保留策略页脚 / 只剩登记的游戏版本。 -->    <string name="trash_filtered_fmt">显示 %1$d / %2$d 份（已筛选）</string>
     <string name="trash_batch_restore">批量放回…</string>
     <string name="trash_batch_restore_title">批量放回</string>
     <string name="trash_batch_restore_sub">勾选后各自放回原来的位置</string>
@@ -1496,13 +1494,7 @@
     <string name="trash_actions_missing_fmt">这个版本只剩登记记录，APK 已经不在了，放不回去。</string>
     <string name="trash_keep_fmt">中转站会自动清理：超过 %1$d 天，或多于 %2$d 份普通条目 / %3$d 个整槽时，先清最旧的；最新的一份永远保留。</string>
 
-    <string name="trash_empty_all">清空中转站</string>
-    <string name="trash_empty_all_sub">把这里的东西全部彻底删掉</string>
-    <string name="trash_empty_confirm_title">全部永久删除？</string>
-    <string name="trash_empty_confirm_fmt">把里面 %1$d 份（%2$s）全部彻底删掉？\n\n删掉就找不回来了。</string>
-    <string name="trash_emptied_fmt">已清空，释放了 %1$s</string>
-    <string name="trash_empty_fail">有东西没删掉，稍后再试</string>
-
+                        
     <string name="trash_kind_map">地图</string>
     <string name="trash_kind_mod">模组</string>
     <string name="trash_kind_save">存档</string>

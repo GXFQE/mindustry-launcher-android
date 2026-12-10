@@ -14093,10 +14093,8 @@ public final class SelfTest {
                 String s4 = ctx.getString(R.string.trash_restore_confirm_fmt, "图.msav", "default");
                 String s5 = ctx.getString(R.string.trash_restore_ok_fmt, "图.msav", "default");
                 String s6 = ctx.getString(R.string.trash_restore_overwrite_fmt, "图.msav", "default");
-                String s7 = ctx.getString(R.string.trash_empty_confirm_fmt, 2, "1.2 MB");
                 String s8 = ctx.getString(R.string.trash_delete_one_confirm_fmt, "图.msav");
                 String s9 = ctx.getString(R.string.trash_deleted_fmt, "图.msav");
-                String s10 = ctx.getString(R.string.trash_emptied_fmt, "1.2 MB");
                 String s11 = ctx.getString(R.string.trash_from_slot_fmt, "default");
                 // 第 454 轮新加的那一批格式串（个数不对会当场 MissingFormatArgumentException 崩）
                 String s12 = ctx.getString(R.string.trash_filtered_fmt, 2, 13);
@@ -14111,9 +14109,9 @@ public final class SelfTest {
                 String s21 = ctx.getString(R.string.trash_batch_restore_confirm_fmt, 2);
                 ok(stat, L, sepsOk(head) && sepsOk(line) && s3.contains(line)
                                 && s4.contains("default") && s5.contains("default")
-                                && s6.contains("default") && s7.contains("1.2 MB")
+                                && s6.contains("default")
                                 && s8.contains("图.msav") && s9.contains("图.msav")
-                                && s10.contains("1.2 MB") && s11.contains("default")
+                                && s11.contains("default")
                                 && s12.contains("13") && s13.contains("3") && s14.contains("3")
                                 && s15.contains("2") && s17.contains("1.2 MB")
                                 && s18.contains("3") && s19.contains("1") && s20.contains("30")

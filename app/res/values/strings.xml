@@ -1476,7 +1476,7 @@
     <string name="trash_title">Transfer station</string>
     <string name="trash_sub">Deleted files wait here; you can put them back</string>
     <string name="trash_head_fmt">%1$d items · %2$s</string>
-    <string name="trash_empty">Nothing here yet.\nDeleting a map or a slot, or replacing a mod or a save, moves the old one here.</string>
+    <string name="trash_empty">Nothing here yet.\nDeleted or replaced files land here first.</string>
     <string name="trash_scanning">Listing…</string>
     <string name="trash_scan_failed">Could not list the transfer station. Go back and enter again.</string>
     <string name="trash_filter_title">Filter by type</string>
@@ -1490,9 +1490,7 @@
     <string name="trash_filter_nothing">Nothing in the trash yet, no need to filter.</string>
 
     <!-- 第 454 轮（用户：「中转站是最奇怪的页面，感觉就很半成品」）：批量放回 / 批量彻底删除 /
-         合并版「筛选与排序」/ 保留策略页脚 / 只剩登记的游戏版本。 -->
-    <string name="trash_filter_type">Type</string>
-    <string name="trash_filtered_fmt">Showing %1$d / %2$d (filtered)</string>
+         合并版「筛选与排序」/ 保留策略页脚 / 只剩登记的游戏版本。 -->    <string name="trash_filtered_fmt">Showing %1$d / %2$d (filtered)</string>
     <string name="trash_batch_restore">Put several back…</string>
     <string name="trash_batch_restore_title">Put back</string>
     <string name="trash_batch_restore_sub">Each one goes back where it came from</string>
@@ -1521,13 +1519,7 @@
     <string name="trash_actions_missing_fmt">Only the record is left: the APK is gone, so it cannot be put back.</string>
     <string name="trash_keep_fmt">Old items here are cleaned up automatically: after %1$d days, or when there are more than %2$d normal items / %3$d whole slots, the oldest go first; the newest one is always kept.</string>
 
-    <string name="trash_empty_all">Empty the transfer station</string>
-    <string name="trash_empty_all_sub">Deletes everything here for good</string>
-    <string name="trash_empty_confirm_title">Delete all permanently?</string>
-    <string name="trash_empty_confirm_fmt">Delete all %1$d items (%2$s) for good?\n\nThis cannot be undone.</string>
-    <string name="trash_emptied_fmt">Emptied, freed %1$s</string>
-    <string name="trash_empty_fail">Some items could not be deleted, try again</string>
-
+                        
     <string name="trash_kind_map">Map</string>
     <string name="trash_kind_mod">Mod</string>
     <string name="trash_kind_save">Save</string>
