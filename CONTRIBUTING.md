@@ -2,64 +2,35 @@ English · [简体中文](CONTRIBUTING.zh.md)
 
 # Contributing
 
-> This is the default English version. A Chinese translation is available at
-> [CONTRIBUTING.zh.md](CONTRIBUTING.zh.md).
+> This is the default English version. A Chinese translation is available at [CONTRIBUTING.zh.md](CONTRIBUTING.zh.md).
 
-This project is **Mindustry Manager** (`io.mdt.launcher`): it loads the official Mindustry APK
-**as-is, as a plug-in**, and gives every game version its own save slot. It is released under
-**GPL-3.0** and does not bundle the game.
+This project is **Mindustry Manager** (`io.mdt.launcher`). It loads a Mindustry game APK as-is — without repacking, re-signing or changing its package name — and lets you assign each game version its own **slot**, an isolated data directory. Official builds and known community builds such as MindustryX are supported; heavily modified packages may not load. The app does not bundle the game and is released under **GPL-3.0**.
 
-You can contribute code, bug fixes, translations, plug-ins, documentation, or just a bug report
-with reliable reproduction steps.
+You can contribute code, bug fixes, translations, plug-ins and documentation, or simply open a bug report with reproducible steps.
 
 ---
 
 ## 0. Why this document exists
 
-GitHub has seen PRs that **farm contributions with AI**: a generic prompt that works on any
-project, a fully automated pipeline, and a submitter who has no idea what changed. The results
-range from features that do not work to apps that crash on startup. Such PRs are a burden for
-everyone, especially users.
+GitHub has seen contributions submitted in bulk to inflate activity metrics: a generic prompt that would fit any project, a fully automated pipeline, and a contributor who cannot say what was changed. Such PRs range from features that do not work to builds that crash on startup, and they cost maintainers and users time.
 
-So two things are hard rules here: **the submitter must know what they are submitting**, and
-**the change must have been verified**.
+Two rules follow: **the contributor must understand what they submit**, and **the change must have been verified**.
 
-AI is meant to **let people who do not write code turn their ideas into reality, not to think for
-them.** You do not have to be a programmer, but you must know what you are doing, what problem
-you are solving, and whether the result is right. This project itself uses AI heavily; what we
-reject is not AI, but changes with **no accountable person and no verification**.
+AI is a tool that lets people who do not write code implement their ideas; it is not a substitute for judgement. You do not need to be a programmer, but you need to know what problem you are solving, what you changed and whether the result is correct. This project uses AI extensively during development. What is rejected is not AI assistance but a change with **no accountable person and no verification**.
 
 ---
 
 ## 1. Basic requirements
 
-**A human is accountable.** Every PR needs a submitter who can explain it: which files changed
-and why each part changed; which existing features, data or interfaces are affected; they can
-explain the key logic **without looking at the AI chat history**; and if problems appear after
-merge, they take part in triage in the issue or review (not indefinite maintenance).
+**Every PR needs an accountable contributor.** The contributor must be able to explain which files changed and why, which existing features, data or interfaces are affected, and how the key logic works without referring to an AI conversation. If problems appear after the merge, the contributor takes part in triage in the issue or review; indefinite maintenance is not required.
 
-**Verifiable.** A behaviour change needs both:
+**Changes must be verifiable.** A behaviour change needs both self-test assertions and manual verification performed by the contributor on a real device or emulator, covering every affected feature and leaving reviewable evidence. Passing a build or the self-tests does not replace manual verification, and manual verification does not replace self-tests.
 
-1. **Self-tests**: add or update assertions that pin down what this change must make true;
-2. **Manual click-through**: the submitter personally exercises **all affected features** on a
-   real device or emulator and leaves reviewable evidence.
+**Do not break existing behaviour or data.** User data (slots, saves, backups, settings, patches), published compatibility (old data still readable, old plug-ins still loadable, old entry points still working) and the launch chain must keep working; section 4.1 lists the destructive patterns, and section 4.2 covers size increases.
 
-“It compiles” and “the self-tests are green” cannot replace manual verification; “I clicked
-through it” cannot replace self-tests.
+**Discuss large changes first.** New features, new pages, new plug-in APIs, new dependencies, data-format changes and large refactors require an Issue describing the motivation, the impact and the verification plan, and the maintainers' agreement on the direction before implementation. Do not submit a large PR and then ask whether it can be merged, and do not use a release freeze as a reason to skip the discussion. The current release status is stated at the top of the README and on the Releases page.
 
-**Do not break things.** Do not break existing user data (slots, saves, backups, settings,
-patches); do not break published compatibility (old data still readable, old plug-ins still
-loadable, old entry points still working); do not break the launch chain; do not make the app
-noticeably bigger without a reason.
-
-**Discuss first.** New features, new pages, new plug-in APIs, new dependencies, data-format
-changes, large refactors: open an Issue first explaining the motivation, impact and verification
-plan, and wait for the maintainers to agree on the direction. Do not write a large PR and then ask
-whether it can be merged; do not use “some release line is frozen” as an excuse to skip
-discussion. The current release status is whatever the top of the README and the Releases page
-say.
-
-Small fixes, translations, documentation fixes and standalone plug-ins can go straight to a PR.
+Small fixes, translations, documentation corrections and standalone plug-ins can go straight to a PR.
 
 ---
 
@@ -67,36 +38,27 @@ Small fixes, translations, documentation fixes and standalone plug-ins can go st
 
 ### 2.1 Allowed
 
-Using AI for code, tests, log cleanup or translation drafts is fine. **You do not have to be a
-programmer**: AI is a tool that helps you realise your ideas, not a replacement for your brain.
+Using AI for code, tests, log cleanup or translation drafts is allowed (see section 0).
 
-It is **recommended** to describe the AI involvement in the PR (what tools were used, which parts
-were AI-generated, whether you read them line by line). Not saying so is not by itself a reason
-for rejection; **being unable to explain the change** is.
+It is **recommended** to state the AI involvement in the PR description (which tools were used, which parts were generated, whether the contributor read them line by line). Omitting this is not by itself grounds for rejection; being unable to explain the change is.
 
 ### 2.2 Required
 
-- **Line-by-line understanding**: you can explain what the AI-generated part does, why it does it,
-  and what its edge cases are;
-- **Verify it yourself**: “the AI says the tests pass” does not count; you must run and click
-  through it yourself;
-- **Make your own choices**: AI tends to over-engineer, refactor unrelated code and invent APIs;
-  the submitter is responsible for removing the extra parts;
-- **Be reproducible**: when asked in review to “explain this part” or “verify it again”, you can
-  do so independently.
+- **Line-by-line understanding**: explain what the AI-generated part does, why it does it and what its edge cases are;
+- **Verify it yourself**: a claim that "the AI says the tests pass" does not count; you must run and exercise it yourself;
+- **Make your own choices**: AI tends to over-engineer, refactor unrelated code and invent APIs; the contributor is responsible for removing the extra parts;
+- **Be reproducible**: when asked in review to explain a part or repeat a verification, you can do so independently.
 
 ### 2.3 Not accepted
 
-- PRs fully generated by AI that the submitter cannot explain;
-- Mass-produced PRs from a generic prompt plus a fully automated pipeline, not read item by item
-  by the submitter;
-- Fabricated or forged verification evidence (screenshots, logs, self-test results, device info);
-- Code pasted in bulk without reading it;
-- Refactors, renames or reformatting that AI produced beyond the scope of the PR;
+- PRs fully generated by AI that the contributor cannot explain;
+- PRs mass-produced from a generic prompt and an automated pipeline without item-by-item review;
+- Fabricated verification evidence (screenshots, logs, self-test results, device information);
+- Code pasted in bulk without being read;
+- Refactors, renames or reformatting generated by AI beyond the scope of the PR;
 - AI output of unknown origin or incompatible with GPL-3.0 (see section 9).
 
-Before opening a PR, check yourself: did you invent APIs, mass-reformat files, test only the happy
-path, change just one entry point, or write “I think it should be fine” as “verified”?
+Before opening a PR, check whether you invented APIs, reformatted files in bulk, tested only the happy path, changed only one entry point, or described "it should be fine" as "verified".
 
 ---
 
@@ -104,244 +66,149 @@ path, change just one entry point, or write “I think it should be fine” as �
 
 ### 3.1 Self-tests
 
-**A behaviour change must come with self-test assertions.** Documentation-only, translation-only
-and comment-only changes do not have to.
+**A behaviour change must come with self-test assertions.** Documentation-only, translation-only and comment-only changes are exempt.
 
-- New behaviour needs an assertion **that can fail**: break the implementation and it must go red;
-  a constant gate such as `pass = true` does not count;
-- Pin **user-visible results** (numbers on screen, whether a file is created, whether startup
-  succeeds), not only intermediate values computed inside the implementation;
-- Cover edge cases and failure paths too (empty values, missing files, game running, version
-  mismatch, plug-in throwing);
-- Assertions that touch destructive operations must run only on a dedicated test slot, never on a
-  real slot;
-- **Do not delete or weaken existing assertions just to make the self-tests green.** If an
-  assertion really must change, explain each change in the PR;
-- Both the product build and the dev build must pass; verify actual behaviour again with the
-  product build (`debuggable=false`).
+- A new behaviour needs an assertion **that can fail**: break the implementation and it must go red; a constant gate such as `pass = true` does not count;
+- Assert **user-visible results** (numbers shown on screen, whether a file is created, whether startup succeeds), not only intermediate values inside the implementation;
+- Cover edge cases and failure paths (empty values, missing files, a running game, a version mismatch, a plug-in throwing);
+- Assertions involving destructive operations may run only on a dedicated test slot, never on a real slot;
+- **Do not delete or weaken existing assertions just to make the self-tests pass.** If an assertion must change, explain each change in the PR;
+- Both the product build and the dev build must pass; verify the behaviour again with the product build (`debuggable=false`).
 
-See [docs/DEVELOPING.md](docs/DEVELOPING.md) for how to build the dev variant, trigger the
-self-tests and collect the report. The criterion is **0 failures**.
+See [docs/DEVELOPING.md](docs/DEVELOPING.md) for building the dev variant, triggering the self-tests and collecting the report. The criterion is **0 failures**.
 
-### 3.2 Manual click-through
+### 3.2 Manual verification
 
-**Why it must be manual**: the system file picker, permission dialogs and some system UI cannot be
-driven by adb; and “the tap landed” is not the same as “the feature is actually correct”. AI can
-help prepare fixtures and organise evidence, but **the clicking must be done by a human**.
+**Why it must be manual**: the system file picker, permission dialogs and parts of system UI cannot be driven by adb, and reaching a screen is not proof that the behaviour behind it is correct. AI may prepare fixtures and organise evidence, but **the verification itself must be performed by the contributor**.
 
-**What to click**: not only the new entry point, but **all affected features**:
+**What to verify** — not only the new entry point, but every affected feature:
 
 - The new feature's happy path and failure paths;
-- Old features that share data or code with it (regression);
-- The upstream entry points (where users come from) and downstream results (what the data or UI
-  looks like afterwards);
-- If the launch chain changed: **the game must start and reach the main menu**, not just the
-  manager UI opening;
-- If the data format or slot operations changed: old data is still readable, backups are still
-  restorable, deletion still goes to the transfer station;
-- If plug-ins changed: the host still works after a plug-in is enabled, disabled, crashed or
-  uninstalled; make a plug-in throw from its entry methods or return bad data and confirm the host
-  still starts and can disable or quarantine it; with all plug-ins disabled the host must still be
-  fully usable.
+- Existing features that share data or code with it (regression);
+- The upstream entry points (where users come from) and downstream results (what the data or UI looks like afterwards);
+- If the launch chain changed: **the game starts and reaches the main menu**, not just the manager UI;
+- If a data format or slot operation changed: old data is still readable, backups are still restorable, and deletion still goes to the transfer station;
+- If plug-ins changed: the host still works after a plug-in is enabled, disabled, crashed or uninstalled; make a plug-in throw from its entry methods or return bad data and confirm the host still starts and can disable or quarantine it; with all plug-ins disabled the host must remain fully usable.
 
-**Where to click**:
+**Where to verify**:
 
 - A real device first; if unavailable, an emulator, but say so;
-- For changes involving Android version differences (startup, injection, permissions, file
-  access), cover at least the **minimum supported version** and one newer API level;
-- For changes involving game-side behaviour, cover at least one official version; if MindustryX
-  or other forks are affected, say what was tested or state “not verified”;
-- For UI changes, check Chinese and English, light and dark themes, and supported screen
-  orientations;
-- Use a test slot; do not run destructive tests on real saves;
-- Do not install a debug build over the installation you use daily: signatures differ, the system
-  only allows uninstall-and-reinstall, and uninstalling also deletes save slots.
+- For changes involving Android version differences (startup, injection, permissions, file access), cover at least the **minimum supported version** and one newer API level;
+- For changes involving game-side behaviour, cover at least one official version; if MindustryX or other forks are affected, state what was tested or "not verified";
+- For UI changes, check Chinese and English, light and dark themes, and the supported screen orientations;
+- Use a test slot; never run destructive tests on real saves;
+- Do not install a debug build over the installation you use daily: the signatures differ, the system permits only uninstall-and-reinstall, and uninstalling also deletes the slots.
 
-**What evidence to leave** (attach screenshots and large files to the PR; do not commit them):
+**Evidence to leave** — attach screenshots and large files to the PR; do not commit them:
 
 - Steps and results: device model, Android version, game version, build type;
-- Key screenshots (redact account names, paths, save names and other personal data);
-- The key lines of the self-test report; for startup changes, a screenshot of the game main menu
-  or the startup log;
-- For performance and timing changes: controlled A/B data (same device, same fixtures, at least 3
-  runs per side, one build before and one after). Single measurements or “it feels faster” are not
-  accepted.
+- Key screenshots with account names, paths, save names and other personal data redacted;
+- The key lines of the self-test report; for startup changes, a screenshot of the game main menu or the startup log;
+- For performance and timing changes, controlled A/B data (same device, same fixtures, at least 3 runs per side, one build before and one after). A single measurement or "it feels faster" is not accepted.
 
-> Small text evidence (reports, dumps) can be committed if a maintainer asks, after redaction;
-> screenshots and APKs are not committed by default. Do not put reports or fixtures under `build/`;
-> the build wipes it.
+> Small text evidence (reports, dumps) may be committed if a maintainer asks, after redaction; screenshots and APKs are not committed by default. Do not put reports or fixtures under `build/`; the build wipes it.
 
 ### 3.3 What does not count as verification
 
-Compiling, green self-tests, one screenshot of the happy path, one device and one version claiming
-“all versions are fine”, AI-generated conclusions, or “the maintainer can test it / TODO: verify”:
-none of these replace the submitter's own verification.
+Compiling, passing self-tests, one screenshot of the happy path, one device and one version used to claim "all versions are fine", AI-generated conclusions, or "the maintainer can test it / TODO: verify" — none of these replace verification by the contributor.
 
 ### 3.4 Translations and documentation
 
-For translation verification see 5.3. For documentation, run every link, command and path you
-touch yourself; keep the English and Chinese READMEs in sync.
+For translation verification see section 5.3; for documentation changes, run every link, command and path you touch yourself. Bilingual documentation rules are in section 5.4.
 
 ---
 
 ## 4. Changes that may not be merged
 
-Maintainers may close or ask for rework mainly in the following cases. The criterion is not “how
-much changed” but “is it necessary, is it verified, is there a better place for it”.
+Maintainers may close a PR or ask for rework mainly in the following cases. The criterion is not how much changed but whether the change is necessary, verified, and placed where it belongs.
 
 ### 4.1 Meaningless or destructive changes
 
-Meaningless: mass line-ending replacement (LF/CRLF), trailing whitespace, indentation, quote
-style, import sorting; formatting, renaming or licence-header churn across a whole file or
-repository; fixing punctuation or comment wording while claiming a bug fix; hand-editing generated
-artefacts (tables, manifests, build-time files).
+Meaningless: bulk line-ending replacement (LF/CRLF), trailing whitespace, indentation, quote style or import sorting; formatting, renaming or licence-header churn across a file or the whole repository; changing punctuation or comment wording while claiming a bug fix; hand-editing generated artefacts (tables, manifests, build-time files).
 
-Destructive: deleting or overwriting user data without migration, backup or a transfer-station
-fallback; changing the format of settings, slots, backups or patches without migration and
-rollback; removing existing features or entry points without prior discussion; breaking plug-in
-interface compatibility (raising the minimum interface version without reason, changing
-semantics, deleting methods); changing signing keys or re-tagging / re-releasing a published
-tag / release; changing the package name, launcher Activity, signing configuration, minimum
-supported version, target version or ABI range without prior discussion and a migration plan;
-force-pushing over someone else's branch or a PR already under review.
+Destructive: deleting or overwriting user data without migration, backup or a transfer-station fallback; changing the format of settings, slots, backups or patches without migration and rollback; removing existing features or entry points without prior discussion; breaking plug-in interface compatibility (raising the minimum interface version without reason, changing semantics, deleting methods); changing signing keys, or re-tagging / re-releasing a published tag or release; changing the package name, launcher Activity, signing configuration, minimum supported version, target version or ABI range without prior discussion and a migration plan; force-pushing over someone else's branch or a PR already under review.
 
-> The repository uses [.gitattributes](.gitattributes) to normalise line endings. If a diff shows
-> that a whole file changed, check line endings and encoding first; do not submit that diff.
+> The repository uses [.gitattributes](.gitattributes) to normalise line endings. If a diff shows that a whole file changed, check line endings and encoding first; do not submit that diff.
 
 ### 4.2 Noticeably bigger app, or new dependencies
 
-This project has **no Gradle and no dependency management**: adding a jar, a native library or a
-large asset means adding it to the APK, plus a licence obligation and long-term maintenance cost.
+This project has **no Gradle and no dependency management**: adding a jar, a native library or a large asset means adding it to the APK, plus a licence obligation and long-term maintenance cost.
 
-- Do not add third-party dependencies by default. If one is truly necessary, explain in an Issue
-  what it is for, its licence, the size increase and why you cannot implement it yourself;
-- New `.jar` / `.aar` / `.so` files are not accepted by default; introducing one requires prior
-  agreement;
-- If a feature is used by only a few people, make it a plug-in instead of putting it in the host;
-- Measure size against the **product build**'s dex (see [docs/DEVELOPING.md](docs/DEVELOPING.md)):
-  do not use the dev build, and do not use total APK size, which is distorted by compression and
-  alignment;
+- Do not add third-party dependencies by default; if one is necessary, follow the Issue process in section 1 and state its licence, the size increase and why it cannot be implemented in-project;
+- New `.jar` / `.aar` / `.so` files are not accepted by default; introducing one requires prior agreement;
+- If a feature is used by only a few people, implement it as a plug-in instead of putting it in the host;
+- Measure size against the **product build**'s dex (see [docs/DEVELOPING.md](docs/DEVELOPING.md)): do not use the dev build or total APK size, which is distorted by compression and alignment;
 - A noticeable increase without a stated necessity is not merged.
 
 ### 4.3 Low-frequency features should be plug-ins; APIs can be added, carefully
 
-Decision order: (1) is it needed by everyone / the core flow? If not, make it a plug-in;
-(2) does the plug-in need an API? A PR can add one; (3) is it a general capability? If not,
-redesign it or keep it inside the plug-in.
+Decision order: (1) is it needed by everyone or the core flow? If not, make it a plug-in; (2) does the plug-in need an API? Open an Issue first (see section 6.3), then a PR can add one; (3) is it a general capability? If not, redesign it or keep it inside the plug-in.
 
-**A PR that adds an API must**: be general (serve a class of plug-ins, not one plug-in or one
-page); be additive (only add methods, callbacks or fields, do not change existing semantics, do
-not raise the minimum interface version without a reason); not hold the host hostage (the host
-must start and be fully usable with no plug-ins, or with all of them disabled or crashing); keep
-failures isolated (a plug-in throwing, hanging or returning bad data must not prevent the host
-from starting or freeze the UI); not expose internal implementation; update the documentation and
-version together (see [docs/PLUGIN-API.md](docs/PLUGIN-API.md)); and not break old plug-ins.
+**A PR that adds an API must**: be general (serve a class of plug-ins, not one plug-in or one page); be additive (only add methods, callbacks or fields; do not change existing semantics or raise the minimum interface version without reason); **not make the host dependent on a plug-in** (the host must start and be fully usable with no plug-ins, or with all of them disabled or crashing); keep failures isolated (a plug-in throwing, hanging or returning bad data must not prevent the host from starting or freeze the UI); not expose internal implementation; update the documentation and version together (see [docs/PLUGIN-API.md](docs/PLUGIN-API.md)); and not break old plug-ins.
 
-**Not accepted**: the host needs a specific plug-in to run; a plug-in failure prevents the host
-from starting; an API that is too specific to one plug-in; changing the host's load order, safety
-valve or signing policy for one plug-in.
+**Not accepted**: a host that needs a specific plug-in to run; a plug-in failure that prevents the host from starting; an API too specific to one plug-in; changing the host's load order, safety valve or signing policy for one plug-in.
 
 ### 4.4 Unverified changes that may affect game startup
 
-The launch chain is the most fragile part of this project: injection, dex, native libraries, the
-asset chain, the game process, patches, deep links, ABI, and so on. Any change there can make game
-startup fail on some Android versions (or some game versions), and it will not show up on the
-development machine.
+The launch chain is the most fragile part of this project: injection, dex, native libraries, the asset chain, the game process, patches, deep links, ABI and so on. A change there can break game startup on some Android versions or game versions without showing up on the development machine.
 
-- When touching the launch chain, verify on at least two API levels (minimum supported version plus
-  a newer one), and state the device/emulator and game version;
-- Evidence that the game reaches the main menu must come from the **product build**
-  (`debuggable=false`); the dev variant is only for self-tests;
-- Test known differences specifically (for example dynamic dex read-only on newer Android
-  versions, permission and file-access differences between ROMs);
-- If you cannot verify it, explain that in an Issue first; do not submit a PR claiming “it should
-  be fine”;
+- When touching the launch chain, follow the API-level coverage required by section 3.2 and state the device or emulator and the game version;
+- Evidence that the game reaches the main menu must come from the **product build** (`debuggable=false`); the dev variant is only for self-tests;
+- Test known differences specifically (for example read-only dynamic dex on newer Android versions, or permission and file-access differences between ROMs);
+- If you cannot verify it, explain that in an Issue first; do not submit a PR claiming "it should be fine";
 - Maintainers may refuse to merge when safety cannot be confirmed.
 
 ### 4.5 Large per-game-version built-in tables
 
-Large tables hard-coded per game version (blocks, classes, config keys, translation mappings and
-so on) cause APK bloat, must be updated with every game release, go stale, cannot be verified
-across all versions, and raise licensing and provenance problems.
+Large tables hard-coded per game version (blocks, classes, config keys, translation mappings and so on) increase APK size, must be updated with every game release, go stale, cannot be verified across all versions, and raise licensing and provenance problems.
 
-Preferred approaches: probe or reflect the data from the loaded game at runtime; generate the
-table at build time and record the input version; put it in a plug-in or a patch; degrade
-gracefully when the data is unavailable. A small table may go into the host only if it is
-generated, has a generator and a recorded version, has self-tests and has a fallback. Large
-hand-copied tables are not accepted.
+Preferred approaches: probe or reflect the data from the loaded game at runtime; generate the table at build time and record the input version; put it in a plug-in or a patch; degrade gracefully when the data is unavailable. A small table may go into the host only if it is generated, has a generator and a recorded version, has self-tests and has a fallback. Large hand-copied tables are not accepted.
 
 ### 4.6 Conflicts with the project's boundaries
 
-These directions are out of scope (this section is the authoritative list): repacking, re-signing or
-renaming the game before loading it, or bundling and distributing the game itself; modifying or
-re-signing the game APK the user imported; downloading game content inside the app (maps,
-blueprints, mods, forums and so on); publishing on Google Play; claiming a plug-in sandbox that
-does not exist; an in-app patch generator or online patch library; a built-in general-purpose file
-manager.
+The following directions are out of scope. The README's "Limits" section is a summary; **this section is the authoritative list**: repacking, re-signing or renaming the game before loading it, or bundling and distributing the game itself; modifying or re-signing the game APK the user imported; downloading game content inside the app (maps, blueprints, mods or forum content); publishing on Google Play; claiming a plug-in sandbox that does not exist; an in-app patch generator or online patch library; a built-in general-purpose file manager.
 
-Features that require root or special permissions are plug-in-only by default, and the plug-in
-must document what it accesses.
+Features that require root or special permissions are plug-in-only by default, and the plug-in must document what it accesses.
 
 ### 4.7 Security and privacy red lines
 
-No telemetry, analytics, advertising, silent networking or auto-start. No unnecessary background
-services, wake locks or persistent notifications. Do not collect or upload personal data (account,
-device identifiers, save contents, usage history). Do not request permissions unrelated to the
-feature. Do not silently install or download executable code; plug-ins and patches must load
-through the existing user-visible mechanisms. Do not leave keys, passwords, tokens or personal
-paths in code, logs, screenshots or PRs. Plug-ins share the host process and there is **no
-sandbox**; plug-in authors must tell users what they access.
+No telemetry, analytics, advertising, silent networking or auto-start. No unnecessary background services, wake locks or persistent notifications. Do not collect or upload personal data (account, device identifiers, save contents, usage history). Do not request permissions unrelated to the feature. Do not silently install or download executable code; plug-ins and patches must load through the existing user-visible mechanisms. Do not leave keys, passwords, tokens or personal paths in code, logs, screenshots or PRs. Plug-ins share the host process and there is **no sandbox**; plug-in authors must tell users what they access.
 
 ---
 
 ## 5. Translation contributions
 
-Translations are very welcome; you do not need to know Java.
+Translations are welcome; you do not need to know Java.
 
 ### 5.1 Two ways
 
 | Way | Who it suits | How |
 |---|---|---|
-| **User language pack** | Just a few lines / do not want to touch the repo | Settings → Translation file → export the template, fill in `key=value`, import it; you can also attach it to an Issue |
+| **User language pack** | A few lines / do not want to touch the repo | Settings → Translation file → export the template, fill in `key=value`, import it; you can also attach it to an Issue |
 | **In-repository translation** | Want it to become a built-in language | Open a PR; a new language must be registered as described in [docs/DEVELOPING.md](docs/DEVELOPING.md) |
 
-A user language pack only covers UI strings; credits, easter eggs and game content names do not go
-through it.
+A user language pack covers UI strings only; credits, easter eggs and game content names do not go through it.
 
 ### 5.2 Rules
 
-- **Default English is the single source of truth**; new keys are written in English first;
-- The number, index and type of placeholders must match English; no bare `%s` / `%d`; do not
-  translate the placeholders themselves. Note: the gate may only warn on a type mismatch, and
-  `%1$d` receiving a string crashes at runtime, so check types yourself;
+- **English is the source language for UI strings**; new keys are written in English first;
+- The number, index and type of placeholders must match English; no bare `%s` / `%d`; do not translate the placeholders themselves. The gate may only warn on a type mismatch, and `%1$d` receiving a string crashes at runtime, so check types yourself;
 - Do not rename keys or put comments inside values;
-- Quote, apostrophe and whitespace rules are checked by the build gates; details are in
-  [docs/DEVELOPING.md](docs/DEVELOPING.md);
-- **Partial translations are acceptable** (missing keys fall back to English), but state the
-  coverage; to appear in the language picker, cover the main UI first;
-- Keep terminology consistent with the existing translation; do not invent your own terms (Chinese UI terms: [docs/glossary.md](docs/glossary.md));
-- Machine translation is fine as a draft, but it must be proofread; do not submit a whole
-  “AI output, never read” translation;
-- Watch length and line breaks: buttons and rows have width budgets, and overly long strings break
-  layouts;
+- Quote, apostrophe and whitespace rules are checked by the build gates; details are in [docs/DEVELOPING.md](docs/DEVELOPING.md);
+- **Partial translations are acceptable** (missing keys fall back to English), but state the coverage; to appear in the language picker, cover the main UI first;
+- Use the existing terminology; do not introduce your own terms (Chinese UI terms: [docs/glossary.md](docs/glossary.md));
+- Machine translation is acceptable as a draft, but it must be proofread; do not submit an unread machine translation wholesale;
+- Watch length and line breaks: buttons and rows have width budgets, and overly long strings cause layout overflow;
 - Translations are licensed under **GPL-3.0**, the same as code.
 
-### 5.3 Prove it yourself
+### 5.3 Verifying a translation
 
-- **User language pack**: after importing it, check the status line: `used` is how many entries
-  take effect, `missing` is how many are not covered, `rejected` should be 0 and `unknown` should
-  be 0; then open a few main pages and confirm the strings really changed and the layout is not
-  broken.
-- **In-repository translation**: install the build, switch the language, go through the main pages
-  (this is the copy compiled into the APK), then switch back to Chinese / English and confirm
-  nothing is mixed up.
+- **User language pack**: after importing it, check the status line: `used` is how many entries take effect, `missing` is how many are not covered, `rejected` should be 0 and `unknown` should be 0; then open a few main pages and confirm the strings really changed and the layout is intact.
+- **In-repository translation**: install the build, switch the language, go through the main pages (this is the copy compiled into the APK), then switch back to Chinese or English and confirm nothing is mixed up.
 
 ### 5.4 Documentation and non-UI content
 
-The README exists in English and Chinese ([README.md](README.md) / [README.zh.md](README.zh.md))
-with matching structure; changing one means updating the other. Other documentation is currently
-Chinese-first. Credits, easter eggs and other non-UI content follow the project's content-file
-rules: both languages present, placeholders consistent, and the build checks them.
+The README exists in English and Chinese ([README.md](README.md) / [README.zh.md](README.zh.md)) with matching structure; changing one means updating the other. Other documentation is currently Chinese-first. Credits, easter eggs and other non-UI content follow the project's content-file rules: both languages present, placeholders consistent, checked by the build.
 
 ---
 
@@ -349,82 +216,53 @@ rules: both languages present, placeholders consistent, and the build checks the
 
 ### 6.1 Regular plug-ins
 
-- A plug-in can live in its own repository, or in this repository under `plugins/<id>/` (with a
-  build script and documentation);
-- Follow [docs/PLUGIN-API.md](docs/PLUGIN-API.md): entry class, API version, `plugin.json`,
-  extension declarations;
+- A plug-in can live in its own repository, or in this repository under `plugins/<id>/` (with a build script and documentation);
+- Follow [docs/PLUGIN-API.md](docs/PLUGIN-API.md): entry class, API version, `plugin.json`, extension declarations;
 - Do not copy the interface definitions; compile against the host's copy;
-- `api()` should report only the minimum version you actually need; reporting higher only gets
-  you rejected on older hosts;
-- Small plug-ins with no new dependencies whose pure logic can be compiled and tested on a PC are
-  easier to accept;
-- A plug-in must handle its own failures: if an entry method throws, data is corrupted or a
-  permission is missing, it must not take the host down;
-- Use only public APIs; do not reflect into host internals, fields or resource ids; UI strings
-  come from the plug-in's own resources;
-- For networking or updates, document the address and purpose in `plugin.json` and the README;
-  update URLs must be https;
-- Clean up your own data and cache when uninstalled or disabled; do not write into host
-  directories.
+- `api()` should report only the minimum version you actually need; reporting higher only gets you rejected on older hosts;
+- Small plug-ins with no new dependencies whose pure logic can be compiled and tested on a PC are easier to accept;
+- A plug-in must handle its own failures: if an entry method throws, data is corrupted or a permission is missing, it must not take the host down;
+- Use only public APIs; do not reflect into host internals, fields or resource ids; UI strings come from the plug-in's own resources;
+- For networking or updates, document the address and purpose in `plugin.json` and the plug-in's README; update URLs must be https;
+- Clean up your own data and cache when disabled; if the host removes the plug-in, state what data remains and who removes it; do not write into host directories.
 
 ### 6.2 Requesting a built-in plug-in
 
-**You can ask** — open an Issue (suggested title: “Built-in plug-in request: <id>”) with:
+**You can ask** — open an Issue (suggested title: "Built-in plug-in request: <id>") with:
 
 - Plug-in id, display name, one-line description, source URL and build instructions;
 - Licence (must be GPL-3.0 compatible);
 - The built APK, its size and sha256, and the host API version it requires;
-- Why it should be built in (used by everyone? core flow? not just “I made it and want it
-  bundled”);
-- Real-device verification evidence (device, Android version, game version, screenshots of the
-  main flows);
-- Maintenance commitment: who fixes issues, whether in-repository builds are acceptable, who
-  publishes updates;
+- Why it should be built in (used by everyone? core flow? not just "I made it and want it bundled");
+- Real-device verification evidence (device, Android version, game version, screenshots of the main flows);
+- Maintenance commitment: who fixes issues, whether in-repository builds are acceptable, who publishes updates;
 - Whether the update manifest is already declared in `plugin.json`.
 
-Maintainers judge it against these criteria (**acceptance is not guaranteed**): general, light and
-stable; the host remains fully functional after the plug-in is disabled, crashes or is removed;
-buildable source, self-tests or a smoke test, and a maintainer willing to keep it alive; clear
-provenance and licences for code, assets and icons; no host special-casing.
+Maintainers judge it against these criteria (**acceptance is not guaranteed**): general, light and stable; the host remains fully functional after the plug-in is disabled, crashes or is removed; buildable source, self-tests or a smoke test, and a maintainer willing to keep it alive; clear provenance and licences for code, assets and icons; no host special-casing.
 
-Built-in means: shipped with the app, users cannot uninstall it (they can disable it), it counts
-towards the app's installed size, and building, signing and updating are handled by the
-maintainers' process. Therefore “built-in” is only for core, long-term plug-ins; small nice-to-have
-plug-ins are better installed optionally. Agree before acceptance on who builds, who signs and who
-publishes updates.
+Built-in means shipped with the app, users cannot uninstall it (they can disable it), it counts towards the app's installed size, and building, signing and updating follow the maintainers' process. "Built-in" is therefore reserved for core, long-term plug-ins; small optional plug-ins are better installed separately. Agree before acceptance on who builds, who signs and who publishes updates.
 
 ### 6.3 Adding a host API
 
-Open an Issue first explaining the purpose, why the existing APIs are insufficient, at least two
-use cases, and the impact on old plug-ins. After the maintainers agree on the direction, implement
-it according to 4.3 and [docs/PLUGIN-API.md](docs/PLUGIN-API.md).
+Open an Issue first explaining the purpose, why the existing APIs are insufficient, at least two use cases, and the impact on old plug-ins. After the maintainers agree on the direction, implement it according to section 4.3 and [docs/PLUGIN-API.md](docs/PLUGIN-API.md).
 
 ---
 
 ## 7. Code and build conventions
 
-This section lists only **long-term stable** constraints. Build commands, module boundaries and
-text/resource rules are defined in [docs/DEVELOPING.md](docs/DEVELOPING.md) (that document follows
-the code).
+This section lists only **long-term stable** constraints. Build commands, module boundaries and text/resource rules are defined in [docs/DEVELOPING.md](docs/DEVELOPING.md) (that document follows the code).
 
-- **No Gradle**: the build entry point is `./build.sh`; source level is Java 8; no new dependencies
-  by default;
-- Run both the **product** and **dev** builds after a change; the criterion is `== BUILD OK ==` at
-  the end of the log;
+- **No Gradle**: the build entry point is `./build.sh`; source level is Java 8; no new dependencies by default;
+- Run both the **product** and **dev** builds after a change; the criterion is `== BUILD OK ==` at the end of the log;
 - The build includes i18n and content gates; fix them instead of bypassing them;
-- UI strings go through the project's shared text layer and are English by default; **never use
-  text as a condition** (translation would silently change behaviour);
+- UI strings go through the project's shared text layer and are English by default; **never use text as a condition** (translation would silently change behaviour);
 - Pure-logic cores should avoid Android classes so they can be verified on a PC;
-- **Data compatibility**: keep unknown settings keys; changes to slot / backup / patch / transfer
-  station formats need migration and rollback; deletes go to the transfer station, not straight
-  away;
+- **Data compatibility**: keep unknown settings keys; format changes need migration and rollback (see section 4.1); deletes go to the transfer station, not straight away;
 - **Do not hand-edit generated files**; change the generator and record the input version;
-- Do not commit build artefacts, keys, passwords, personal saves or unredacted logs; built-in
-  plug-in APKs are product assets and are updated through the maintainers' process;
+- Do not commit build artefacts, keys, passwords, personal saves or unredacted logs; built-in plug-in APKs are product assets and are updated through the maintainers' process;
 - **Version numbers, tags and releases are handled by maintainers**; do not change them in a PR;
 - One PR does one thing; shared logic has one implementation, not copies in several entry points;
-- Match the existing style; do not mix in unrelated formatting or renames; discuss large renames
-  first; delete dead code instead of commenting it out.
+- Match the existing style; do not mix in unrelated formatting or renames; discuss large renames first; delete dead code instead of commenting it out.
 
 ---
 
@@ -435,28 +273,23 @@ the code).
 1. Search existing Issues and PRs first to avoid duplicates;
 2. Open an Issue first for large changes;
 3. Fork, branch, commit in small steps; base PRs on `main`, no backports to old versions;
-4. Run both builds, self-tests, manual click-through and gates locally;
-5. Write the PR description with the repository's PR template
-   (`.github/pull_request_template.md`, filled in automatically for new PRs) and attach evidence;
-6. Respond to review; add the requested verification instead of replying “it should be fine”.
+4. Run both builds, self-tests, manual verification and gates locally;
+5. Write the PR description with the repository's PR template (`.github/pull_request_template.md`, filled in automatically for new PRs) and attach evidence;
+6. Respond to review; add the requested verification instead of replying "it should be fine".
 
-PR titles and commits can be in Chinese or English; write clearly what changed. Keep PRs small;
-split large changes into independently verifiable steps.
+PR titles and commits can be in Chinese or English; write clearly what changed. Keep PRs small; split large changes into independently verifiable steps.
 
 ### 8.2 PR template
 
-There is exactly one template: `.github/pull_request_template.md`. Fill it in; it is not copied
-here because two copies will drift.
+Use `.github/pull_request_template.md`; it is not duplicated here.
 
 ### 8.3 Checklist before submitting
 
 - [ ] The change is focused, with no unrelated formatting, renaming or refactoring
 - [ ] Both the product and dev builds pass, ending with `== BUILD OK ==`
 - [ ] New or changed behaviour has self-test assertions, and those assertions can fail
-- [ ] All affected features were clicked through on a real device or emulator, with evidence; the
-      clicking was done by the submitter
-- [ ] Launch-chain changes were verified on at least two API levels, with the game version stated;
-      startup evidence comes from the product build
+- [ ] Every affected feature was verified manually on a real device or emulator by the contributor, with evidence attached
+- [ ] Launch-chain changes were verified on at least two API levels, with the game version stated; startup evidence comes from the product build
 - [ ] The app / dex did not grow without a reason; new dependencies or large assets are explained
 - [ ] Data compatibility, plug-in compatibility and old entry points are intact
 - [ ] Text and resource gates pass
@@ -466,90 +299,60 @@ here because two copies will drift.
 
 ### 8.4 Review expectations
 
-Maintainers may ask for more self-tests, more manual evidence, a smaller PR, or a plug-in
-implementation instead. They may not have your device or game version, so the evidence must be
-self-contained. Discussion is welcome; repeated bumping, flooding and duplicate PRs are not. A PR
-with no response for a long time (for example more than 30 days) and no way to verify it may be
-closed; it can be reopened after more information is added. Rejection is not a judgement of you;
-usually it is just “not now / should be a plug-in / cannot be verified”.
+Maintainers may ask for more self-tests, more manual evidence, a smaller PR, or a plug-in implementation instead. They may not have your device or game version, so the evidence must be self-contained. Discussion is welcome; repeated requests for updates, flooding and duplicate PRs are not. A PR with no response for a long time (for example more than 30 days) and no way to verify it may be closed; it can be reopened after more information is added. Rejection is not a judgement of you; usually it means "not now", "should be a plug-in" or "cannot be verified".
 
 ### 8.5 Issues are contributions too
 
-Bug reports and feature requests are welcome. Please include: the manager version (Settings → About)
-and build type; device model and Android version; game package name, version and origin (official /
-MindustryX / other fork); reproduction steps, expected result and actual result; relevant logs or
-crash reports (**redacted first**: remove paths, accounts, device identifiers); and whether any
-plug-ins or patches are installed, plus any settings you changed (these are often the cause).
+Bug reports and feature requests are welcome. Please include: the manager version (Settings → About) and build type; device model and Android version; game package name, version and origin (official / MindustryX / other fork); reproduction steps, expected result and actual result; relevant logs or crash reports (**redacted first**: remove paths, accounts, device identifiers); and whether any plug-ins or patches are installed, plus any settings you changed (these are often the cause).
 
-For feature requests, read section 4.6 first and explain the use case, not just “I want this feature”.
+For feature requests, read section 4.6 first and explain the use case, not just "I want this feature".
 
 ---
 
 ## 9. Licensing and originality
 
-- This project is released under **GPL-3.0**; by submitting a PR you agree to license your
-  contribution under **GPL-3.0**;
-- You keep the copyright to your own code; there is currently no CLA process (this document will
-  say so if one is introduced later);
+- This project is released under **GPL-3.0**; by submitting a PR you agree to license your contribution under **GPL-3.0**;
+- You keep the copyright to your own code; there is currently no CLA process (this document will say so if one is introduced later);
 - **Only submit what you have the right to submit**: no decompiled, cracked or unattributed code;
-- Borrowed or ported third-party code must be licence-compatible, note its origin and changes in
-  the file header, and update the README and in-app credits when necessary;
-- New icons, fonts, sounds and data tables also need a clear licence; tables generated from game
-  data follow Mindustry's licence;
-- AI-generated code has to pass this check too: AI may reproduce code under an incompatible
-  licence, and the submitter is responsible for checking.
+- Borrowed or ported third-party code must be licence-compatible, note its origin and changes in the file header, and update the README and in-app credits when necessary;
+- New icons, fonts, sounds and data tables also need a clear licence; tables generated from game data follow Mindustry's licence;
+- AI-generated code has to pass this check too: AI may reproduce code under an incompatible licence, and the contributor is responsible for checking.
 
 ---
 
 ## 10. Code of conduct (short version)
 
-- Criticise ideas, not people: sharp technical discussion is fine; personal attacks,
-  discrimination and harassment are not;
-- Chinese and English are both fine; maintainers are volunteers and are not obliged to reply or
-  accept a change within any particular time;
-- Do not submit low-quality or duplicate PRs, pad commit counts or open sock-puppet accounts to
-  repeat the same submission;
-- For security issues, **do not** post exploitable details or user data publicly. Contact the
-  maintainers through a private channel (for example GitHub private vulnerability reporting if the
-  repository has it enabled); if only an Issue is possible, say only “security issue, please
-  contact me privately” and do not include reproduction steps.
+- Criticise ideas, not people: sharp technical discussion is fine; personal attacks, discrimination and harassment are not;
+- Chinese and English are both fine; maintainers are volunteers and are not obliged to reply or accept a change within any particular time;
+- Do not submit low-quality or duplicate PRs, pad commit counts or open sock-puppet accounts to repeat the same submission;
+- For security issues, **do not** post exploitable details or user data publicly. Contact the maintainers through a private channel (for example GitHub private vulnerability reporting if the repository has it enabled); if only an Issue is possible, say only "security issue, please contact me privately" and do not include reproduction steps.
 
 ---
 
 ## 11. FAQ
 
-**Q: I only want to change one translation line. Do I still need self-tests and manual clicking?**
-A: You do not need the self-tests, but the i18n checks must pass, and you should import the
-language pack (or switch the language) and confirm `rejected` / `unknown` are 0. To make it a
-built-in language in the repository, register it as described in the developer documentation.
+**Q: I only want to change one translation line. Do I still need self-tests and manual verification?**
+A: Self-tests are not required, but the i18n checks must pass, and you should import the language pack (or switch the language) and confirm `rejected` / `unknown` are 0. To make it a built-in language, register it as described in the developer documentation.
 
 **Q: Can I submit AI-written code?**
-A: Yes, but you must be able to explain it and verify it yourself. Changes you cannot explain will
-be rejected.
+A: Yes, but you must be able to explain it and verify it yourself. Changes you cannot explain will be rejected.
 
 **Q: Should my feature be a plug-in or part of the host?**
-A: Only features that everyone needs and that belong to the core flow go into the host; optional,
-low-frequency or large features become plug-ins. If an API is missing, you can PR a general one,
-but the host must never depend on a plug-in to start normally.
+A: Only features that everyone needs and that belong to the core flow go into the host; optional, low-frequency or large features become plug-ins (section 4.3). If an API is missing, you can PR a general one, but the host must never depend on a plug-in to start normally.
 
 **Q: Can I request that my plug-in be built in?**
-A: Yes, open an Issue (see 6.2). Built-in has size, maintenance, licensing and generality
-requirements, so acceptance is not guaranteed.
+A: Yes, open an Issue (see section 6.2). Built-in has size, maintenance, licensing and generality requirements, so acceptance is not guaranteed.
 
 **Q: Why was my PR not merged?**
-A: Compare it with section 4. The most common reasons are: it cannot be verified, it should be a
-plug-in, the size or dependency cost is too high, or it conflicts with section 4.6.
+A: Compare it with section 4. The most common reasons are: it cannot be verified, it should be a plug-in, the size or dependency cost is too high, or it conflicts with section 4.6.
 
 **Q: I do not write code. What can I contribute?**
-A: Translations, documentation, reproduction steps, real-device test reports and plug-in feedback
-are all valuable. In an Issue, describe the device, version and reproduction steps.
+A: Translations, documentation, reproduction steps, real-device test reports and plug-in feedback are all valuable. In an Issue, describe the device, version and reproduction steps.
 
 ---
 
 ## Final note
 
-The goal of this project is simple: **let every Mindustry version run stably on an Android device
-with its own saves**. Every rule above serves that goal: do not break data, do not sacrifice
-startup reliability, and do not put optional features into everyone's install.
+The goal of this project is simple: **let multiple Mindustry versions run stably on one Android device, each assignable to its own slot for isolated saves**. Every rule above serves that goal: do not break data, do not sacrifice startup reliability, and do not put optional features into everyone's install.
 
 Thank you for contributing.
