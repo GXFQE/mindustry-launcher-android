@@ -83,22 +83,10 @@
             android:background="@color/divider" />
 
         <!--
-          第 418 轮（用户「中转站缺排序」）+ 第 454 轮（用户「这个筛选为什么是二级页面」）：
-          排序与筛选**各占一行、各自一层**（点开就是那张选择框，不再套第二层）。
+          第 454 轮：排序与筛选**同一行**，点开是**同一张**选择框（上半排序、下半类型，
+          一次「确定」一起生效）—— 不再套第二层，也不拆成两行（用户：「这个筛选为什么是
+          二级页面」「排序和筛选怎么又回去了」）。
         -->
-        <include
-            android:id="@+id/row_trash_sort"
-            layout="@layout/row_action"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginStart="62dp"
-            android:background="@color/divider" />
-
-        <!-- 按类型筛选：直接开多选框（不再先开"筛选与排序"再点第二层） -->
         <include
             android:id="@+id/row_trash_filter"
             layout="@layout/row_action"

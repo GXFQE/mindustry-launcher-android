@@ -5,6 +5,7 @@ import android.content.DialogInterface;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -57,9 +58,7 @@ public class TrashActivity extends BaseActivity {
     private List<Trash.Item> mItems;
     /** 全部条目（筛选前的底稿；筛选只改显示，不动数据） */
     private List<Trash.Item> mAll;
-    /** 「排序」那一行的副标题 */
-    private TextView mSortSub;
-    /** 「按类型筛选」那一行的副标题（类型：…） */
+    /** 「筛选与排序」那一行的副标题（在筛显示类型，没筛显示排序档） */
     private TextView mFilterSub;
     /** 筛选状态行（第 454 轮）：只有真的在筛时才显示 */
     private TextView mFiltered;
@@ -101,16 +100,12 @@ public class TrashActivity extends BaseActivity {
                     @Override public void run() { promptBatchDelete(); }
                 });
 
-        // ★ 第 454b 轮（用户「这个筛选为什么是二级页面」）：排序与筛选**各占一行、各自一层** ——
-        //   点开就是那张选择框，不再先开"筛选与排序"再点第二层。
-        View rowSort = Util.bindActionValue(root, R.id.row_trash_sort, R.drawable.ic_sort,
-                R.string.trash_sort_title, new Runnable() {
-                    @Override public void run() { pickSort(); }
-                });
-        mSortSub = (TextView) rowSort.findViewById(R.id.act_sub);
+        // ★ 第 454c 轮：「排序与筛选」**一行、一张框** —— 点开同一张选择框（上半排序、下半类型，
+        //   一次确定一起生效）。既不套第二层（用户「这个筛选为什么是二级页面」），也不拆两行
+        //   （用户「排序和筛选怎么又回去了」）。
         View rowFilter = Util.bindActionValue(root, R.id.row_trash_filter, R.drawable.ic_select_all,
-                R.string.trash_filter_title, new Runnable() {
-                    @Override public void run() { pickKinds(); }
+                R.string.mods_filter_title, new Runnable() {
+                    @Override public void run() { pickFilterAndSort(); }
                 });
         mFilterSub = (TextView) rowFilter.findViewById(R.id.act_sub);
 
@@ -237,8 +232,10 @@ public class TrashActivity extends BaseActivity {
                         shown.size(), all.size()));
             }
         }
-        if (mSortSub != null) mSortSub.setText(sortText(mSort));
-        if (mFilterSub != null) mFilterSub.setText(kindsSummary());
+        if (mFilterSub != null) {
+            // 副标题一行只放得下一件事：在筛就显示类型（排序在框里带 ✓），没筛就显示排序档
+            mFilterSub.setText(filtering ? kindsSummary() : sortText(mSort));
+        }
         // 页脚每画一次就重读一次设置（用户可能刚在设置页改了天数 / 份数）
         if (mKeep != null) mKeep.setText(TrashText.keepLine(TrashActivity.this));
     }
@@ -263,65 +260,93 @@ public class TrashActivity extends BaseActivity {
     }
 
     /**
-     * 排序（一层）：三档单选，✓ 标当前档。
+     * 排序与筛选：**同一张框**（上半三档排序、下半类型多选），一次「确定」一起生效。
      *
-     * <p>★ 第 454b 轮：原来和筛选挤在同一张卡里（点开还要再点一层），用户问
-     *   「这个筛选为什么是二级页面」⇒ 拆成两行、各自一层。</p>
+     * <p>为什么不拆两行、也不做二级：拆两行是回到合并前（用户「排序和筛选怎么又回去了」），
+     * 二级是多一跳（用户「这个筛选为什么是二级页面」）⇒ 一行、一张框、一个确定。</p>
      */
-    private void pickSort() {
-        final java.util.List<String> labels = new java.util.ArrayList<String>();
-        final java.util.List<Runnable> acts = new java.util.ArrayList<Runnable>();
-        final String tick = "✓ ";
-        final int[] opts = { Trash.SORT_TIME, Trash.SORT_NAME, Trash.SORT_SIZE };
-        for (final int opt : opts) {
-            labels.add((mSort == opt ? tick : "") + sortText(opt));
-            acts.add(new Runnable() {
-                @Override public void run() {
-                    mSort = opt;
-                    render();
-                }
-            });
-        }
-        Sheet.show(this, R.string.trash_sort_title, labels, acts, -1);
-    }
-
-    /**
-     * 按类型筛选（一层）：勾几个类型（同一个列表里勾多个 = 或；一个都不勾 = 全部）。
-     *
-     * <p>只列**真有东西**的那几类 —— 列一个点进去空的分类等于骗人；
-     * 顺序由 {@link TrashText#filterOrder()} 定（内容类在前、认不出的垫底）。</p>
-     */
-    private void pickKinds() {
+    private void pickFilterAndSort() {
         final List<Trash.Item> all = (mAll == null) ? new java.util.ArrayList<Trash.Item>() : mAll;
         final java.util.List<Trash.Kind> kinds = new java.util.ArrayList<Trash.Kind>();
         for (Trash.Kind k : TrashText.filterOrder()) {
             if (countOf(all, k) > 0) kinds.add(k);
         }
         if (kinds.isEmpty()) {
-            // 站里没东西：不给一个只有「全部」的弹窗
-            Toast.makeText(TrashActivity.this, Trans.get(TrashActivity.this, R.string.trash_filter_nothing),
+            Toast.makeText(TrashActivity.this, Trans.get(TrashActivity.this, R.string.trash_batch_nothing),
                     Toast.LENGTH_SHORT).show();
             return;
         }
-        String[] titles = new String[kinds.size()];
-        boolean[] preset = new boolean[kinds.size()];
-        for (int i = 0; i < kinds.size(); i++) {
-            titles[i] = Trans.get(TrashActivity.this, R.string.trash_filter_item_fmt,
-                    TrashText.kindLabel(TrashActivity.this, kinds.get(i)), countOf(all, kinds.get(i)));
-            preset[i] = mKinds.contains(kinds.get(i));
+        final int[] opts = { Trash.SORT_TIME, Trash.SORT_NAME, Trash.SORT_SIZE };
+        final android.widget.RadioGroup group = new android.widget.RadioGroup(this);
+        for (final int opt : opts) {
+            android.widget.RadioButton rb = new android.widget.RadioButton(this);
+            rb.setId(View.generateViewId());
+            rb.setTag(opt);
+            rb.setText(sortText(opt));
+            rb.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
+            rb.setPadding(0, dp(6), 0, dp(6));
+            group.addView(rb);
+            if (mSort == opt) group.check(rb.getId());
         }
-        BatchIo.pickFilter(this, R.string.trash_filter_title, titles, preset,
-                R.string.list_filter_ok_fmt, true, new BatchIo.OnPick() {
-                    @Override public void onPick(List<Integer> idx, CardStack card) {
-                        mKinds.clear();
-                        if (idx != null) {
-                            for (Integer i : idx) {
-                                if (i != null && i >= 0 && i < kinds.size()) mKinds.add(kinds.get(i));
+        final android.widget.CheckBox[] checks = new android.widget.CheckBox[kinds.size()];
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(20);
+        box.setPadding(pad, dp(4), pad, dp(4));
+        box.addView(sectionLabel(Trans.get(this, R.string.trash_sort_title)));
+        box.addView(group);
+        View line = new View(this);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+        lp.topMargin = dp(8);
+        lp.bottomMargin = dp(8);
+        line.setBackgroundColor(getResources().getColor(R.color.divider));
+        box.addView(line, lp);
+        box.addView(sectionLabel(Trans.get(this, R.string.trash_filter_title)));
+        for (int i = 0; i < kinds.size(); i++) {
+            Trash.Kind k = kinds.get(i);
+            android.widget.CheckBox cb = new android.widget.CheckBox(this);
+            cb.setText(Trans.get(this, R.string.trash_filter_item_fmt,
+                    TrashText.kindLabel(this, k), countOf(all, k)));
+            cb.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
+            cb.setPadding(0, dp(6), 0, dp(6));
+            cb.setChecked(mKinds.contains(k));
+            checks[i] = cb;
+            box.addView(cb);
+        }
+        android.widget.ScrollView sc = new android.widget.ScrollView(this);
+        sc.addView(box);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.mods_filter_title)
+                .setView(sc)
+                .setPositiveButton(R.string.trash_filter_ok, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        int id = group.getCheckedRadioButtonId();
+                        for (int i = 0; i < group.getChildCount(); i++) {
+                            View v = group.getChildAt(i);
+                            if (v.getId() == id && v.getTag() instanceof Integer) {
+                                mSort = (Integer) v.getTag();
                             }
+                        }
+                        mKinds.clear();
+                        for (int i = 0; i < checks.length; i++) {
+                            if (checks[i] != null && checks[i].isChecked()) mKinds.add(kinds.get(i));
                         }
                         render();
                     }
-                });
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    /** 框里的小节标题（12sp，弱色） */
+    private TextView sectionLabel(CharSequence text) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12);
+        tv.setTextColor(getResources().getColor(R.color.fg_muted));
+        tv.setPadding(0, dp(10), 0, dp(2));
+        return tv;
     }
 
     /** 某类在**全部**里有多少份（筛选二级列表的副标题用） */
@@ -717,7 +742,7 @@ public class TrashActivity extends BaseActivity {
      */
     private void promptBatchRestore() {
         if (mItems == null || mItems.isEmpty()) {
-            Toast.makeText(this, R.string.trash_batch_restore_none, Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.trash_batch_nothing, Toast.LENGTH_SHORT).show();
             return;
         }
         final List<Trash.Item> shown = mItems;
@@ -894,7 +919,7 @@ public class TrashActivity extends BaseActivity {
      */
     private void promptBatchDelete() {
         if (mItems == null || mItems.isEmpty()) {
-            Toast.makeText(this, R.string.batch_export_nothing, Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.trash_batch_nothing, Toast.LENGTH_SHORT).show();
             return;
         }
         final List<Trash.Item> shown = mItems;

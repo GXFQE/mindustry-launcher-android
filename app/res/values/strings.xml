@@ -1487,6 +1487,8 @@
     <string name="trash_search_hint">Search title or file name</string>
     <string name="trash_search_empty">Nothing matches — clear the search box to see everything.</string>
     <string name="trash_filter_empty">Nothing in this category. Switch back to All to see the rest.</string>
+    <string name="trash_batch_nothing">The transfer station is empty</string>
+    <string name="trash_filter_ok">OK</string>
     <string name="trash_filter_nothing">Nothing in the trash yet, no need to filter.</string>
 
     <!-- 第 454 轮（用户：「中转站是最奇怪的页面，感觉就很半成品」）：批量放回 / 批量彻底删除 /
