@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -227,6 +228,7 @@ final class PluginPicks {
             String label = v.title();
             if (chosen != null && !chosen.isEmpty()) label += "（" + chosen + "）";
             final String key = v.key();
+            if (v.detail()) warm(a, page, slot, v);
             out.add(new Choice(label, new Runnable() {
                 @Override public void run() {
                     if ((sort ? v.key().equals(currentKey)
@@ -244,6 +246,35 @@ final class PluginPicks {
             } : null, key, on));
         }
         return out;
+    }
+
+    /**
+     * 预暖：带「详情」的插件行在框打开时先跑一次「取清单 + 开会话 + options()」，
+     * 把 dex 与内容表（mapstats 那种要备内容表的插件）提前备好；用户点详情时只剩列名字。
+     * 每个「页 / 条目」一次，进程内有效。
+     */
+    private static final Set<String> WARMED = new HashSet<String>();
+
+    private static void warm(final Activity a, final String page, final String slot,
+                             final PluginViews.View v) {
+        final String k = page + "/" + v.key();
+        synchronized (WARMED) {
+            if (WARMED.contains(k)) return;
+            WARMED.add(k);
+        }
+        new Thread(new Runnable() {
+            @Override public void run() {
+                PluginViews.Session s = null;
+                try {
+                    java.util.List<ItemInfo> items = PluginData.pageItems(a, page, slot, null);
+                    s = PluginViews.Session.open(a, v, items, page, slot);
+                    if (s != null) s.options();
+                } catch (Throwable ignored) {
+                } finally {
+                    if (s != null) try { s.close(); } catch (Throwable ignored) { }
+                }
+            }
+        }, "plugin-warm").start();
     }
 
     /** 点了一条**已经生效**的插件条目（第 292 轮：再点一次 = 取消）。 */
