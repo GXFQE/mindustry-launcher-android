@@ -313,7 +313,12 @@ final class PluginPicks {
             askMulti(a, page, title, opts, s, items, sort, key, sink);
             return;
         }
-        FilterPick.single(a, title, opts, new FilterPick.OnPick() {
+        int preset = -1;
+        String last = CHOSEN.get(page + "/" + key);
+        if (last != null) {
+            for (int i = 0; i < opts.length; i++) if (last.equals(opts[i])) preset = i;
+        }
+        FilterPick.single(a, title, opts, preset, new FilterPick.OnPick() {
             @Override public void onPick(java.util.List<Integer> indexes) {
                 int which = indexes == null || indexes.isEmpty() ? -1 : indexes.get(0).intValue();
                 if (which >= 0 && which < opts.length) {

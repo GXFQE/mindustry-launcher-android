@@ -44,6 +44,8 @@ final class FilterDialog {
     private final List<Toggle> checkOn = new ArrayList<Toggle>();
     /** 每个排序行对应的「详情」；null = 普通行。选中带详情的行时就地开第二级，**不关这张框**。 */
     private final List<Runnable> radioDetail = new ArrayList<Runnable>();
+    /** 排序已经由某一行的「详情」第二级应用过：确定时别再拿框里的旧单选覆盖它。 */
+    private boolean sortFromDetail;
     /** 建框时每个勾选框的初值：确定时只提交**用户真改过**的那些 —— 详情页在框没关时改过的状态不能被旧显示值覆盖。 */
     private final List<Boolean> checkInit = new ArrayList<Boolean>();
     private Runnable after;
@@ -96,18 +98,25 @@ final class FilterDialog {
         rb.setPadding(0, dp(6), 0, dp(6));
         rb.setChecked(checked);
         final int self = radios.size();
+        final Runnable viaDetail = detail == null ? null : new Runnable() {
+            @Override public void run() {
+                sortFromDetail = true;          // 第二级自己会应用排序，确定时跳过
+                detail.run();
+            }
+        };
         rb.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 for (int i = 0; i < radios.size(); i++) {
                     radios.get(i).setChecked(i == self);
                 }
-                if (detail != null) detail.run();
+                if (viaDetail != null) viaDetail.run();
+                else sortFromDetail = false;
             }
         });
         radios.add(rb);
         radioDetail.add(detail);
         radioOn.add(onSelect);
-        box.addView(row(rb, detail));
+        box.addView(row(rb, viaDetail));
         return this;
     }
 
@@ -152,8 +161,9 @@ final class FilterDialog {
                             }
                         }
                         final int radio = picked;
-                        final boolean viaDetail = radio >= 0 && radio < radioDetail.size()
-                                && radioDetail.get(radio) != null;
+                        final boolean viaDetail = sortFromDetail
+                                || (radio >= 0 && radio < radioDetail.size()
+                                && radioDetail.get(radio) != null);
                         pending = new Runnable() {
                             @Override public void run() {
                                 if (!viaDetail && radio >= 0 && radio < radioOn.size()) {

@@ -12,6 +12,7 @@ import android.widget.CheckBox;
 import android.widget.CompoundButton;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.ScrollView;
 
 import java.util.ArrayList;
@@ -36,39 +37,43 @@ final class FilterPick {
 
     private FilterPick() { }
 
-    /** 单选：点一行就走；取消什么都不改。 */
-    static void single(Activity a, CharSequence title, String[] opts, OnPick cb) {
-        single(a, title, opts, cb, null);
+    /** 单选：勾一项、按「确定」才生效；取消 / 返回什么都不改。 */
+    static void single(Activity a, CharSequence title, String[] opts, int preset,
+                       OnPick cb, Runnable onCancel) {
+        single(a, title, opts, preset, cb, onCancel, R.string.trash_filter_ok);
     }
 
-    /** 同上；{@code onCancel} 在没选就被关掉（返回 / 取消）时跑一次。 */
-    static void single(Activity a, CharSequence title, String[] opts, final OnPick cb,
-                       final Runnable onCancel) {
+    /** 同上，正按钮的文案由调用方给（排序那一级是「确定」，插件自己的页可能想换个词）。 */
+    static void single(Activity a, CharSequence title, String[] opts, final int preset,
+                       final OnPick cb, final Runnable onCancel, final int okRes) {
         if (a == null || opts == null || opts.length == 0) return;
         final boolean[] picked = {false};
-        LinearLayout box = column(a);
-        final AlertDialog[] holder = new AlertDialog[1];
+        final LinearLayout box = column(a);
+        final RadioGroup group = new RadioGroup(a);
+        group.setOrientation(RadioGroup.VERTICAL);
         for (int i = 0; i < opts.length; i++) {
-            final int which = i;
             RadioButton rb = new RadioButton(a);
             style(rb, opts[i]);
-            rb.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    picked[0] = true;
-                    if (holder[0] != null) holder[0].dismiss();
-                    if (cb != null) {
-                        List<Integer> one = new ArrayList<Integer>();
-                        one.add(Integer.valueOf(which));
-                        cb.onPick(one);
-                    }
-                }
-            });
-            box.addView(rb);
+            rb.setId(1000 + i);
+            if (i == preset) rb.setChecked(true);
+            group.addView(rb);
         }
+        box.addView(group);
+        final AlertDialog[] holder = new AlertDialog[1];
         holder[0] = new AlertDialog.Builder(a)
                 .setTitle(noEllipsis(title))
                 .setView(wrap(a, box))
                 .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(okRes, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        int id = group.getCheckedRadioButtonId();
+                        if (id < 0) return;                 // 没选 = 什么都不改
+                        picked[0] = true;
+                        List<Integer> one = new ArrayList<Integer>();
+                        one.add(Integer.valueOf(id - 1000));
+                        if (cb != null) cb.onPick(one);
+                    }
+                })
                 .create();
         holder[0].setOnDismissListener(new DialogInterface.OnDismissListener() {
             @Override public void onDismiss(DialogInterface d) {
