@@ -982,7 +982,10 @@
         （自检会**遍历所有枚举值**，漏了会被抓住）。
     -->
     <string name="mods_state_enabled">enabled</string>
-    <string name="mods_badge_unknown">settings not read</string>
+    <string name="mods_badge_never_launched">never launched</string>
+    <string name="mods_badge_settings_unreadable">settings unreadable</string>
+    <string name="mods_outcome_never_launched">not known yet (this slot has never run the game)</string>
+    <string name="mods_outcome_settings_unreadable">settings unreadable: the values above are defaults</string>
     <string name="mods_detail_settings_head_fmt">switches in the game (read from settings.bin at %1$s)</string>
     <string name="mods_state_content_errors">content errors</string>
     <string name="mods_state_missing_deps">required dependencies are missing</string>
@@ -1013,6 +1016,7 @@
     <string name="mods_detail_target_fmt">versions pointing at this slot: %1$s (the lowest, %2$s, is used for comparison)</string>
     <string name="mods_detail_depchain">dependency chain verdict:</string>
     <string name="mods_detail_repo_override_fmt">%1$s (overridden by settings)</string>
+    <string name="mods_detail_settings_never_launched">⚠ this slot has never run the game: the values above are defaults, not what is on disk\n</string>
     <string name="mods_detail_settings_unreadable">⚠ the settings file cannot be read: the values above are defaults, not what is on disk\n</string>
     <!-- ══ 模组页的说明行（P3）══════════ -->
     <string name="mods_scan_settings_fmt">read the game settings (%1$d entries)</string>

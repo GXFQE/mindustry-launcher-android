@@ -819,7 +819,10 @@
     <!-- ★ 2026-10-08 用户：「游戏没开时用户也不知道模组到底启没启用啊」——
          `-enabled` 键不存在时 arc 给的是**默认值 true**，那不是"我们读到的状态"
          ⇒ 没读到设置文件时不许说「启用」，改说这句（详情页那道门还会解释原因）。 -->
-    <string name="mods_badge_unknown">未读到设置</string>
+    <string name="mods_badge_never_launched">还没启动过</string>
+    <string name="mods_badge_settings_unreadable">设置读不出来</string>
+    <string name="mods_outcome_never_launched">还不知道（这个槽还没启动过）</string>
+    <string name="mods_outcome_settings_unreadable">设置读不出来，上面按默认值显示</string>
     <string name="mods_detail_settings_head_fmt">游戏里的开关（读自 settings.bin · %1$s）</string>
     <string name="mods_state_content_errors">内容有错</string>
     <string name="mods_state_missing_deps">缺少必需依赖</string>
@@ -856,6 +859,7 @@
     <string name="mods_detail_target_fmt">指向这个槽的版本：%1$s（比对取其中最低的 %2$s）</string>
     <string name="mods_detail_depchain">依赖链判定：</string>
     <string name="mods_detail_repo_override_fmt">%1$s（settings 覆盖）</string>
+    <string name="mods_detail_settings_never_launched">⚠ 这个槽还没跑过游戏：上面是默认值，不是磁盘状态\n</string>
     <string name="mods_detail_settings_unreadable">⚠ 设置文件读不到：上面是默认值，不是磁盘状态\n</string>
     <!-- ══ 模组页的说明行（P3）══════════ -->
     <string name="mods_scan_settings_fmt">已读到游戏的设置（%1$d 项）</string>

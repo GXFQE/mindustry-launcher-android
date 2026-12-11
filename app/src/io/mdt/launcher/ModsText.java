@@ -76,8 +76,9 @@ final class ModsText {
      * <p>四条判据：
      * <ul>
      *   <li>读到设置 + 启用 ⇒ 「会加载」；</li>
-     *   <li>**没读到设置文件** ⇒ 「未读到设置」（`-enabled` 不存在时 arc 给的是默认值 true，
-     *       那不是我们读到的状态）；</li>
+     *   <li>**没读到设置** ⇒ 按文件在不在分两句（第 463 轮）：
+     *       `settings.bin` 不存在 = 这个槽**还没启动过** ⇒ 「还没启动过」；文件在但读不出来
+     *       ⇒ 「设置读不出来」（`-enabled` 不存在时 arc 给的是默认值 true，那不是我们读到的状态）；</li>
      *   <li>声明了 java 却打包里没有 `classes.dex` ⇒ 「加载会失败」（优先于「会加载」）；</li>
      *   <li>被关掉 ⇒ 「不会加载」。</li>
      * </ul>
@@ -89,16 +90,23 @@ final class ModsText {
      * <p>⚠️ 依赖 / 版本 / 内容那几类**保留原来的短词**（缺依赖 / 不兼容 / 内容有错 / 循环依赖）——
      * 它们本身就是**原因**，比笼统的「不会加载」信息量大。
      */
-    static String badge(Context c, Mods.State st, boolean settingsKnown, boolean willFailJava,
-                        boolean skipPending) {
+    static String badge(Context c, Mods.State st, boolean settingsKnown, boolean settingsFileExists,
+                        boolean willFailJava, boolean skipPending) {
         if (st == Mods.State.ENABLED) {
-            if (!settingsKnown) return Trans.get(c, R.string.mods_badge_unknown);
+            if (!settingsKnown) return settingsUnknown(c, settingsFileExists);
             if (willFailJava) return Trans.get(c, R.string.mods_badge_willfail);
             if (skipPending) return Trans.get(c, R.string.mods_badge_noload);
             return Trans.get(c, R.string.mods_badge_load);
         }
         if (st == Mods.State.DISABLED) return Trans.get(c, R.string.mods_badge_noload);
         return stateBadge(c, st);
+    }
+
+    /** 「没读到设置」按原因分两句：文件不存在 = 还没启动过；文件在但读不出来 = 设置读不出来。 */
+    static String settingsUnknown(Context c, boolean settingsFileExists) {
+        return Trans.get(c, settingsFileExists
+                ? R.string.mods_badge_settings_unreadable
+                : R.string.mods_badge_never_launched);
     }
 
     /**
@@ -110,10 +118,14 @@ final class ModsText {
      * 就与用户屏幕上的字对不上。带记录 ⇒ 说「游戏里显示「加载失败」」；不带记录（用户手动关的）
      * ⇒ 才说「被关掉了」。
      */
-    static String outcome(Context c, Mods.State st, boolean settingsKnown, boolean willFailJava,
-                          boolean failedMark, boolean skipPending) {
+    static String outcome(Context c, Mods.State st, boolean settingsKnown, boolean settingsFileExists,
+                          boolean willFailJava, boolean failedMark, boolean skipPending) {
         if (st == Mods.State.ENABLED) {
-            if (!settingsKnown) return Trans.get(c, R.string.mods_badge_unknown);
+            if (!settingsKnown) {
+                return Trans.get(c, settingsFileExists
+                        ? R.string.mods_outcome_settings_unreadable
+                        : R.string.mods_outcome_never_launched);
+            }
             if (willFailJava) {
                 return Trans.get(c, R.string.mods_outcome_noload_fmt,
                         Trans.get(c, R.string.mods_badge_willfail));

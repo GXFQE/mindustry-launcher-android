@@ -432,6 +432,15 @@ public final class Mods {
         public SettingsBin.Values settings;
         /** 人读的"设置侧说明"（读成功/不存在/读失败三种，**必须显示给用户**） */
         public String settingsNote = "";
+        /**
+         * `settings.bin` 到底在不在（第 463 轮）。
+         *
+         * <p>`settingsKnown == false` 有两种原因，界面上要分开说：**文件不存在**（这个槽还没
+         * 跑过游戏 ⇒ 「还没启动过」）与**文件在、读不出来**（⇒ 「设置读不出来」）。
+         * 原来合在一句「未读到设置」里，用户看不出是哪一种（2026-12-11 用户：「未读到设置
+         * 是什么鬼啊」）。
+         */
+        public boolean settingsFileExists;
         /** `<数据根>/launchid.dat` 存在 = 上次启动没走到 `finishLaunch`（`Vars.java:398`） */
         public boolean launchIdExists;
         /** `launchid.dat` 存在 **且** `modcrashdisable`（缺省 true）⇒ 游戏会跳过**全部**模组 */
@@ -1367,7 +1376,8 @@ public final class Mods {
 
         // ① 游戏自己的开关表
         File sf = settingsFileOf(ctx, slot);
-        if (sf != null && sf.isFile()) {
+        s.settingsFileExists = sf != null && sf.isFile();
+        if (s.settingsFileExists) {
             String[] why = new String[1];
             s.settings = SettingsBin.readSafe(sf, why);
             if (s.settings != null) {
