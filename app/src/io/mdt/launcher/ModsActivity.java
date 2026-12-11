@@ -1267,9 +1267,9 @@ public class ModsActivity extends BaseActivity
             titles[i] = Trans.get(ModsActivity.this, textRes[i]);
             preset[i] = !mTypeOn || (mType & values[i]) == values[i];
         }
-        BatchIo.pickFilter(this, R.string.list_type_title, titles, preset,
-                R.string.list_filter_ok_fmt, true, new BatchIo.OnPick() {
-                    @Override public void onPick(java.util.List<Integer> idx, CardStack card) {
+        FilterPick.multi(this, Trans.get(this, R.string.list_type_title), titles, preset,
+                R.string.list_filter_ok_fmt, new FilterPick.OnPick() {
+                    @Override public void onPick(java.util.List<Integer> idx) {
                         int mask = Mods.TYPE_ANY;
                         if (idx != null) {
                             for (Integer i : idx) {

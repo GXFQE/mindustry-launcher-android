@@ -313,26 +313,17 @@ final class PluginPicks {
             askMulti(a, page, title, opts, s, items, sort, key, sink);
             return;
         }
-        final CardStack stack = new CardStack(a);
-        final boolean[] picked = {false};
-        stack.setOnDismiss(new Runnable() {
-            @Override public void run() {
-                if (!picked[0]) s.close();      // 用户返回/点了取消 ⇒ 别让插件会话一直挂着
-            }
-        });
-        stack.root(title, CardStack.list(a, opts, new CardStack.ItemClick() {
-            @Override public void onClick(int which) {
-                picked[0] = true;
+        FilterPick.single(a, title, opts, new FilterPick.OnPick() {
+            @Override public void onPick(java.util.List<Integer> indexes) {
+                int which = indexes == null || indexes.isEmpty() ? -1 : indexes.get(0).intValue();
                 if (which >= 0 && which < opts.length) {
                     CHOSEN.put(page + "/" + key, opts[which]);
                 }
-                stack.dismiss();
                 compute(a, s, items, new int[]{ which }, sort, key, sink);
             }
-        }), new CardStack.Btn(Trans.get(a, R.string.cancel), new Runnable() {
-            @Override public void run() { stack.dismiss(); }
-        }));
-        stack.show();
+        }, new Runnable() {
+            @Override public void run() { s.close(); }
+        });
     }
 
     /** 多选那一版（第 295 轮）：勾选框列表，确定（N）；取消 ⇒ 关会话、什么都不动。 */
@@ -340,13 +331,9 @@ final class PluginPicks {
                                  final String[] opts, final PluginViews.Session s,
                                  final List<ItemInfo> items, final boolean sort,
                                  final String key, final Sink sink) {
-        // ★ 第 418 轮（用户：「不应该阻止空筛选」）：这里以前传 false ⇒ 一个都不勾就弹
-        //   「还没有勾选任何一份」并**什么都不做**。空勾的含义是"这一维不筛"（见 BatchIo.pickFilter
-        //   的 Javadoc，其余三个列表页都传 true），计算那一步按"不筛"收尾。
-        BatchIo.pickFilter(a, 0, title, opts, new boolean[opts.length],
-                R.string.list_filter_ok_fmt, true, new BatchIo.OnPick() {
-                    @Override public void onPick(java.util.List<Integer> idx, CardStack card) {
-                        if (card != null) card.dismiss();
+        FilterPick.multi(a, title, opts, new boolean[opts.length],
+                R.string.list_filter_ok_fmt, new FilterPick.OnPick() {
+                    @Override public void onPick(java.util.List<Integer> idx) {
                         int[] which = new int[idx == null ? 0 : idx.size()];
                         for (int i = 0; i < which.length; i++) {
                             which[i] = idx.get(i).intValue();
@@ -360,6 +347,8 @@ final class PluginPicks {
                                 Trans.get(a, R.string.list_filter_pair_fmt)));
                         compute(a, s, items, which, sort, key, sink);
                     }
+                }, new Runnable() {
+                    @Override public void run() { s.close(); }
                 });
     }
 

@@ -630,9 +630,9 @@ public class MapsActivity extends BaseActivity {
                     : (i == 1 ? R.string.list_src_game : R.string.list_src_mod));
             preset[i] = !mSrcOn || mSrcs.contains(Integer.valueOf(values[i]));
         }
-        BatchIo.pickFilter(this, R.string.list_src_title, titles, preset,
-                R.string.list_filter_ok_fmt, true, new BatchIo.OnPick() {
-                    @Override public void onPick(java.util.List<Integer> idx, CardStack card) {
+        FilterPick.multi(this, Trans.get(this, R.string.list_src_title), titles, preset,
+                R.string.list_filter_ok_fmt, new FilterPick.OnPick() {
+                    @Override public void onPick(java.util.List<Integer> idx) {
                         mSrcs.clear();
                         if (idx != null) {
                             for (Integer i : idx) {
