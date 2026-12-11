@@ -51,12 +51,13 @@ final class FilterPick {
         final LinearLayout box = column(a);
         final RadioGroup group = new RadioGroup(a);
         group.setOrientation(RadioGroup.VERTICAL);
+        group.setLayoutParams(full());
         for (int i = 0; i < opts.length; i++) {
             RadioButton rb = new RadioButton(a);
             style(rb, opts[i]);
             rb.setId(1000 + i);
             if (i == preset) rb.setChecked(true);
-            group.addView(rb);
+            group.addView(rb, full());
         }
         box.addView(group);
         final AlertDialog[] holder = new AlertDialog[1];
@@ -101,7 +102,7 @@ final class FilterPick {
             style(check, opts[i]);
             check.setChecked(preset != null && i < preset.length && preset[i]);
             checks.add(check);
-            box.addView(check);
+            box.addView(check, full());
         }
         final AlertDialog[] holder = new AlertDialog[1];
         holder[0] = new AlertDialog.Builder(a)
@@ -160,6 +161,12 @@ final class FilterPick {
             neu.setText(Trans.get(d.getContext(),
                     n == checks.size() ? R.string.batch_export_none : R.string.batch_export_all));
         }
+    }
+
+    /** 行占满整宽：点行内右侧空白也算选中（与第一级一致）。 */
+    private static LinearLayout.LayoutParams full() {
+        return new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
     }
 
     private static LinearLayout column(Activity a) {
