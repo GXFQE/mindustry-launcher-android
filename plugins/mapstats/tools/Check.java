@@ -1,11 +1,16 @@
 package io.mdt.plugins.mapstats.core;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 /**
  * 插件侧自检：**纯 Java，PC 上跑**（`plugins/mapstats/build.sh check`）。
@@ -394,6 +399,119 @@ public final class Check {
 
     private static void names() {
         ok("Dark Metal".equals(MapStats.pretty("dark-metal")), "内部名兜底 pretty()");
+        labelFallbacks();
+        depOrder();
+        bundleOrder();
+    }
+
+    /** 显示名的兜底顺序：JSON `name:` → 液体前缀重试 → 属性词条缺席就不显示（第 463 轮） */
+    private static void labelFallbacks() {
+        MapStats.Def d = new MapStats.Def();
+        d.name = "Miasma";
+        d.jsonName = "Miasma";
+        d.prefix = "exoprosopa";
+        d.liquidDrop = "02b-04-miasma";
+        d.attributes = "steam=1;elixir=1;tantraf=1;";
+        MapStats.Names nm = new MapStats.Names() {
+            @Override public String block(String i) {
+                return "";
+            }
+
+            @Override public String item(String i) {
+                return "";
+            }
+
+            @Override public String wallName(String base) {
+                return base;
+            }
+
+            @Override public String attr(String key) {
+                return "steam".equals(key) ? "蒸汽" : key;
+            }
+
+            @Override public String liquid(String i) {
+                return "exoprosopa-02b-04-miasma".equals(i) ? "瘴液" : "";
+            }
+        };
+        ok("Miasma".equals(MapStats.blockLabel(nm, "exoprosopa-miasma-pool", d, "exoprosopa-miasma-pool")),
+                "没有 bundle 时用 JSON 的 name:（游戏把它注入 bundle 当显示名）");
+        ok("瘴液".equals(MapStats.liquidLabel(nm, d)), "液体先按 <前缀>-<原样> 查，再原样");
+        ok("蒸汽".equals(MapStats.attrWords(d, nm)), "没有词条的属性键不显示");
+    }
+
+    /** 依赖顺序：被依赖的排前面；成环 / 缺依赖都不许丢包（第 463 轮） */
+    private static void depOrder() {
+        MapStats.Pack base = new MapStats.Pack();
+        base.internal = "exoprosopa";
+        base.prefix = "exoprosopa";
+        MapStats.Pack zh = new MapStats.Pack();
+        zh.internal = "exoprosopa-zhcn";
+        zh.prefix = "exoprosopa-zhcn";
+        zh.deps.add("Exoprosopa");                 // 大小写无关（游戏 hasDep 就是这么比）
+        List<MapStats.Pack> out = MapStats.orderPacks(Arrays.asList(zh, base));
+        ok(out.size() == 2 && out.get(0) == base && out.get(1) == zh, "依赖顺序：被依赖的排在前面");
+
+        MapStats.Pack a = new MapStats.Pack();
+        a.internal = "a";
+        a.prefix = "a";
+        MapStats.Pack b = new MapStats.Pack();
+        b.internal = "b";
+        b.prefix = "b";
+        a.deps.add("b");
+        b.deps.add("a");
+        ok(MapStats.orderPacks(Arrays.asList(a, b)).size() == 2, "依赖成环：包照样全留下（不死循环）");
+
+        MapStats.Pack x = new MapStats.Pack();
+        x.internal = "x";
+        x.prefix = "x";
+        x.deps.add("not-here");
+        ok(MapStats.orderPacks(Arrays.asList(x)).size() == 1, "依赖指向本槽没有的包：照常排");
+    }
+
+    /** 两个包都带同一门语言的同名键 ⇒ **后读的覆盖先读的**，而顺序由依赖决定（第 463 轮） */
+    private static void bundleOrder() {
+        File tmp = new File(System.getProperty("java.io.tmpdir"), "mapstats-check-" + System.nanoTime());
+        try {
+            tmp.mkdirs();
+            File baseZip = writeZip(new File(tmp, "base.zip"), "bundles/bundle_zh_CN.properties",
+                    "liquid.exoprosopa-02b-04-miasma.name=Miasma\n");
+            File zhZip = writeZip(new File(tmp, "zh.zip"), "bundles/bundle_zh_CN.properties",
+                    "liquid.exoprosopa-02b-04-miasma.name=zhcn-liquid\n");
+            MapStats.Pack base = new MapStats.Pack();
+            base.internal = "exoprosopa";
+            base.prefix = "exoprosopa";
+            base.pkg = baseZip;
+            MapStats.Pack zh = new MapStats.Pack();
+            zh.internal = "exoprosopa-zhcn";
+            zh.prefix = "exoprosopa-zhcn";
+            zh.deps.add("exoprosopa");
+            zh.pkg = zhZip;
+            // 故意把汉化包排前面：依赖排序必须把它挪到后面，否则译名被本体盖掉
+            MapStats.Bundles bs = MapStats.readBundles(Arrays.asList(zh, base),
+                    MapStats.bundleLang("zh_CN"));
+            String got = bs.locale.get("liquid.exoprosopa-02b-04-miasma.name");
+            ok("zhcn-liquid".equals(got),
+                    "同键同类 bundle：依赖方（汉化包）后读，译名才盖得住本体（实际 " + got
+                            + "，键数 " + bs.keys() + "，顺序 " + MapStats.orderPacks(Arrays.asList(zh, base)).get(0).internal + " 在前）");
+        } catch (Throwable t) {
+            ok(false, "bundleOrder 夹具失败：" + t);
+        } finally {
+            File[] kids = tmp.listFiles();
+            if (kids != null) for (File k : kids) k.delete();
+            tmp.delete();
+        }
+    }
+
+    private static File writeZip(File f, String entry, String text) throws Exception {
+        ZipOutputStream z = new ZipOutputStream(new FileOutputStream(f));
+        try {
+            z.putNextEntry(new ZipEntry(entry));
+            z.write(text.getBytes(StandardCharsets.UTF_8));
+            z.closeEntry();
+        } finally {
+            z.close();
+        }
+        return f;
     }
 
     // ---- 夹具 --------------------------------------------------------------------

@@ -235,6 +235,17 @@ public final class MapStats {
         public String localizedName = "";
 
         /**
+         * 内容 JSON 里**原样写的 `name:`**（`{"name": "Miasma", …}`）—— 游戏拿它当显示名。
+         *
+         * 🔴 为什么必须单独记：游戏解析内容时会把 JSON 的 `name` **注入 bundle**
+         *   （`ContentParser.readBundle`：`block.&lt;模组&gt;-&lt;文件名&gt;.name` = 这个值，
+         *   顺手 `cont.localizedName = …`）⇒ 游戏里显示的是 `Miasma`，
+         *   而模组的 `bundle.properties` 里**没有这个键**。只查 bundle 就会把内部名可读化成
+         *   「Exoprosopa Miasma Pool」（实测 exoprosopa 的 4 种环境地板全中招）。
+         */
+        public String jsonName = "";
+
+        /**
          * 这个方块**能不能清掉** —— 决定它挡住的资源算不算"永久拿不到"。
          * 判据 = 五个标志里**有任意一个**为真（见类注释；与 F21 产物 `f21-occlusion-*.txt` 同一口径）。
          */
@@ -624,6 +635,15 @@ public final class MapStats {
          * 它的"看不见的方块"在游戏里**本来就不存在**，不能当误报来源（否则会把对的报法说成可能错）。
          */
         public boolean hidden;
+        /**
+         * `mod.hjson` 里写的 `dependencies`（原样；比对时按**内部名**大小写无关地看）。
+         *
+         * <p>只用来定"**谁先读**"—— 游戏按依赖顺序加载（`Mods.orderedMods()` →
+         * `buildFiles()` 逐份 `PropertiesUtils.load`，后加载的覆盖先加载的），
+         * 照文件名排序会让汉化包与本体同名键的胜负反掉（实测 exoprosopa 的
+         * `liquid.exoprosopa-02b-04-miasma.name`：本体 `Miasma`、汉化包「瘴液」）。</p>
+         */
+        public final List<String> deps = new ArrayList<String>();
         /** 这个包的 bundle 里读到几条（0 = 它没带译文）—— 技术细节层用 */
         public int bundleKeys;
     }
@@ -899,6 +919,71 @@ public final class MapStats {
     }
 
     /**
+     * 按**依赖顺序**排一遍：被依赖的在前，没有依赖关系的**保持原顺序**。
+     *
+     * <p>依据（MindustryY `mod/Mods.java:608~663`）：内容与 bundle 都按
+     * `orderedMods()`（= `resolveDependencies(...).ordered`）的顺序加载，
+     * 逐份 `PropertiesUtils.load` ⇒ **后加载的覆盖先加载的**。所以"谁在后"决定同名键的胜负：
+     * 汉化包 `dependencies: ["exoprosopa"]` ⇒ 本体先、汉化包后，译文才能盖住本体。</p>
+     *
+     * <p>依赖名按**内部名**大小写无关地比（游戏 `hasDep` 就是这样）；依赖指向本槽**没有**的包时
+     * 不影响排序（缺依赖的包本来也会被游戏判失败）；成环时剩下的包**按原顺序**接在后面
+     * —— 不许死循环，也不许丢包。</p>
+     */
+    static List<Pack> orderPacks(List<Pack> packs) {
+        if (packs == null || packs.size() < 2) return packs;
+        List<Pack> rest = new ArrayList<Pack>(packs);
+        List<Pack> out = new ArrayList<Pack>(packs.size());
+        while (!rest.isEmpty()) {
+            int pick = -1;
+            for (int i = 0; i < rest.size() && pick < 0; i++) {
+                if (depsReady(rest.get(i), rest, out)) pick = i;
+            }
+            if (pick < 0) {
+                out.addAll(rest);          // 环 / 认不出的依赖：原序收尾
+                break;
+            }
+            out.add(rest.remove(pick));
+        }
+        return out;
+    }
+
+    /** 这个包的依赖是不是都已排在前面（不在本槽的依赖不算"没就位"） */
+    private static boolean depsReady(Pack p, List<Pack> rest, List<Pack> done) {
+        if (p == null || p.deps.isEmpty()) return true;
+        for (String d : p.deps) {
+            if (d == null || d.trim().isEmpty()) continue;
+            String want = d.trim();
+            boolean inRest = false;
+            for (Pack q : rest) {
+                if (q != p && hasName(q, want)) {
+                    inRest = true;
+                    break;
+                }
+            }
+            if (!inRest) continue;
+            boolean ok = false;
+            for (Pack q : done) {
+                if (hasName(q, want)) {
+                    ok = true;
+                    break;
+                }
+            }
+            if (!ok) return false;
+        }
+        return true;
+    }
+
+    private static boolean hasName(Pack p, String want) {
+        if (p == null) return false;
+        return eqName(p.internal, want) || eqName(p.prefix, want) || eqName(p.alt, want);
+    }
+
+    private static boolean eqName(String a, String b) {
+        return a != null && b != null && a.equalsIgnoreCase(b.trim());
+    }
+
+    /**
      * 读一组模组的译文，**分两层**返回（见 {@link Bundles}）。
      *
      * <h3>为什么需要它</h3>
@@ -913,7 +998,7 @@ public final class MapStats {
         Bundles out = new Bundles();
         if (packs == null) return out;
         BundleLang w = want == null ? new BundleLang("", "") : want;
-        for (Pack p : packs) {
+        for (Pack p : orderPacks(packs)) {
             if (p == null) continue;
             try {
                 if (p.dir != null && p.dir.isDirectory()) {
@@ -999,7 +1084,7 @@ public final class MapStats {
     public static ModResult overlayMods(Table t, List<Pack> packs) {
         ModResult r = new ModResult();
         if (packs == null) return r;
-        for (Pack p : packs) {
+        for (Pack p : orderPacks(packs)) {
             if (p == null) continue;
             r.packs++;
             try {
@@ -1186,6 +1271,7 @@ public final class MapStats {
             nd.origin = ORIGIN_MOD;
             nd.prefix = p.prefix;
             nd.localizedName = str(json.get("localizedName"), "");
+            nd.jsonName = jsonDisplayName(json);
             if (!nd.localizedName.isEmpty()) t.jsonNames++;
             applyJson(nd, json, p.prefix);
             if (t.row(nd.name) == null) r.added++;
@@ -1219,6 +1305,8 @@ public final class MapStats {
             old.localizedName = loc;
             t.jsonNames++;
         }
+        String dn = jsonDisplayName(json);
+        if (!dn.isEmpty()) old.jsonName = dn;
         applyJson(old, json, p.prefix);
         old.source = SRC_MOD + "（改）";
         old.origin = ORIGIN_MOD;
@@ -1237,6 +1325,12 @@ public final class MapStats {
         Object n = json == null ? null : json.get("name");
         String s = n == null ? "" : String.valueOf(n).trim();
         return s.isEmpty() ? prefix + "-" + base : s;
+    }
+
+    /** JSON 里声明给玩家看的名字（`name:`）；没写返回空串（覆盖形态别拿它清掉旧值） */
+    static String jsonDisplayName(Map<String, Object> json) {
+        Object n = json == null ? null : json.get("name");
+        return n == null ? "" : String.valueOf(n).trim();
     }
 
     /**
@@ -2074,6 +2168,8 @@ public final class MapStats {
         if (d != null && d.localizedName != null && !d.localizedName.isEmpty()) return d.localizedName;
         String s = nm == null ? "" : nm.block(tableName == null ? internal : tableName);
         if (s != null && !s.isEmpty()) return s;
+        // ★ JSON 的 `name:`（游戏会把它注入 bundle 当显示名，见 {@link Def#jsonName}）
+        if (d != null && d.jsonName != null && !d.jsonName.isEmpty()) return d.jsonName;
         return pretty(internal);
     }
 
@@ -2106,6 +2202,30 @@ public final class MapStats {
                 String v = nm.item(k);
                 if (v != null && !v.isEmpty()) return v;
             }
+        }
+        return "";
+    }
+
+    /**
+     * **可抽液体**的显示名 —— 与 {@link #itemLabel} 同一条解析顺序：先 `<模组前缀>-<原样>`，再原样。
+     *
+     * 依据同一条（`ContentParser` 解析内容引用时先补 `currentMod.name + "-"`）：模组地板写
+     * `liquidDrop: 02b-04-miasma`，游戏真正抽的是 **`exoprosopa-02b-04-miasma`**，
+     * 而译文键正是 `liquid.exoprosopa-02b-04-miasma.name`（实测汉化包给的是「瘴液」）
+     * ⇒ 只按原样查就会印出「可抽 02b-04-miasma」。
+     *
+     * @return 显示名；查不到返回空串（调用方退回内部名）
+     */
+    static String liquidLabel(Names nm, Def d) {
+        if (d == null || nm == null) return "";
+        String raw = d.liquidDrop == null ? "" : d.liquidDrop.trim();
+        if (raw.isEmpty()) return "";
+        String[] keys = d.prefix == null || d.prefix.isEmpty()
+                ? new String[]{raw}
+                : new String[]{d.prefix + "-" + raw, raw};
+        for (String k : keys) {
+            String v = nm.liquid(k);
+            if (v != null && !v.isEmpty()) return v;
         }
         return "";
     }
@@ -2204,8 +2324,8 @@ public final class MapStats {
                 attrs = attrWords(d, nm);
                 // ★ 「可抽 X」（2026-10-17 用户：「括号标注一下液体可采」）—— 取不到译名退回内部名
                 if (d != null && !d.liquidDrop.isEmpty()) {
-                    String liq = nm == null ? "" : nm.liquid(d.liquidDrop);
-                    liquid = liq == null || liq.isEmpty() ? d.liquidDrop : liq;
+                    String liq = liquidLabel(nm, d);
+                    liquid = liq.isEmpty() ? d.liquidDrop : liq;
                 }
             } else {
                 // 矿：照 OreBlock 的口径 = 掉落物名（`OreBlock` 构造器里 `localizedName = item.localizedName`，
@@ -2252,7 +2372,13 @@ public final class MapStats {
         sort(out);
     }
 
-    /** 属性键 → 词（`water=-0.3;oil=0.3;` ⇒ 「含水 含油」） */
+    /**
+     * 属性键 → 词（`water=-0.3;oil=0.3;` ⇒ 「含水 含油」）。
+     *
+     * <p>★ 没有词条的键**不显示**（2026-12-11）：原来认不出就把键名原样拼上，模组自定义属性
+     * （exoprosopa 的 `elixir` / `tantraf`）会印成「（蒸汽 elixir tantraf）」——
+     * 用户要的是"这地板有什么加成"，一堆内部键名只是噪声。词条表在界面层（`ms_attr_*`）。</p>
+     */
     static String attrWords(Def d, Names nm) {
         if (d == null || d.attributes.isEmpty()) return "";
         StringBuilder sb = new StringBuilder();
@@ -2260,8 +2386,11 @@ public final class MapStats {
             if (kv.isEmpty()) continue;
             String k = kv.split("=")[0].trim();
             if (k.isEmpty()) continue;
+            String w = nm == null ? "" : nm.attr(k);
+            // 认不出 ⇒ Names 的实现会原样返回键名（见 Names#attr 约定），这种一律不收
+            if (w == null || w.isEmpty() || w.equals(k)) continue;
             if (sb.length() > 0) sb.append(' ');
-            sb.append(nm == null ? k : nm.attr(k));
+            sb.append(w);
         }
         return sb.toString();
     }

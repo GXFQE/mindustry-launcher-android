@@ -17067,6 +17067,92 @@ public final class SelfTest {
                             + "  \"itemDrop\": \"quartz\"\n}"), new MapStats.ModResult());
             ok(stat, L, "".equals(MapStats.itemLabel(bn, qore, jt2.itemNames)),
                     "★元断言：物品 JSON 不写 localizedName ⇒ 必须查不到（这条判据有分辨力）");
+
+            // ★★ 2026-12-11（第 463 轮，用户报「翻译也有点奇怪」）：JSON `name:` 就是显示名
+            //    依据 `ContentParser.readBundle`：值里有 `name` ⇒ 往 bundle 里写
+            //    `block.<模组>-<文件名>.name` 并把 `cont.localizedName` 设成它 ⇒ 游戏显示的就是它。
+            MapStats.Table jtJson = MapStats.copyOf(MapStats.vanilla());
+            MapStats.applyModContent(jtJson, jp, "content/blocks/miasma-pool.hjson",
+                    "{\n  \"type\": \"Floor\"\n  \"name\": \"Miasma\"\n  \"liquidDrop\": \"02b-04-miasma\"\n"
+                            + "  \"attributes\": \"steam=1;elixir=1;tantraf=1;\"\n}", new MapStats.ModResult());
+            MapStats.Def mpJson = jtJson.row("frost-industry-miasma-pool");
+            ok(stat, L, mpJson != null && "Miasma".equals(mpJson.jsonName),
+                    "★JSON 的 name: 存进 jsonName（没写 localizedName 时它就是显示名）");
+            ok(stat, L, mpJson != null
+                            && "Miasma".equals(MapStats.blockLabel(bn, "frost-industry-miasma-pool", mpJson,
+                            "frost-industry-miasma-pool")),
+                    "★bundle 里没有这个键 ⇒ 用 JSON 的 name:（印成「Miasma」而不是「Exoprosopa Miasma Pool」）");
+            MapStats.Def noJson = new MapStats.Def();
+            noJson.name = "miasma-pool";
+            ok(stat, L, "Miasma Pool".equals(MapStats.blockLabel(bn, "miasma-pool", noJson, "miasma-pool")),
+                    "★元断言：没有 jsonName ⇒ 才退回内部名可读化（这条判据有分辨力）");
+
+            // ★★ 液体引用与物品同一条顺序：先 `<模组前缀>-短名`（游戏 `ContentParser.find`）
+            MapStats.Def dLiq = new MapStats.Def();
+            dLiq.liquidDrop = "02b-04-miasma";
+            dLiq.prefix = "exoprosopa";
+            final BundleNames bnNoLiq = bn;
+            MapStats.Names nmLiq = new MapStats.Names() {
+                @Override public String block(String i) {
+                    return bnNoLiq.block(i);
+                }
+
+                @Override public String item(String i) {
+                    return bnNoLiq.item(i);
+                }
+
+                @Override public String wallName(String base) {
+                    return bnNoLiq.wallName(base);
+                }
+
+                @Override public String attr(String key) {
+                    return bnNoLiq.attr(key);
+                }
+
+                @Override public String liquid(String i) {
+                    return "exoprosopa-02b-04-miasma".equals(i) ? "瘴液" : "";
+                }
+            };
+            ok(stat, L, "瘴液".equals(MapStats.liquidLabel(nmLiq, dLiq)),
+                    "★液体先按 <模组前缀>-短名 查（只按原样查会印成「可抽 02b-04-miasma」）");
+            MapStats.Def dLiqNoPrefix = new MapStats.Def();
+            dLiqNoPrefix.liquidDrop = "02b-04-miasma";
+            ok(stat, L, "".equals(MapStats.liquidLabel(nmLiq, dLiqNoPrefix)),
+                    "★元断言：不补前缀查不到 ⇒ 说明上面那条是前缀重试起的作用");
+
+            // ★★ 属性词条：没有词条的键不显示（模组自定义 elixir/tantraf 印出来只是噪声）
+            java.util.Map<String, String> attrMap = new java.util.HashMap<>();
+            attrMap.put("steam", "蒸汽");
+            BundleNames bnAttr = new BundleNames(fakeApk, modBundle, attrMap,
+                    MapStats.bundleLang("zh_CN"), "%1$s（墙）");
+            ok(stat, L, "蒸汽".equals(MapStats.attrWords(mpJson, bnAttr)),
+                    "★属性只显示有词条的键（steam ⇒ 蒸汽；elixir/tantraf 丢掉）");
+            ok(stat, L, "".equals(MapStats.attrWords(mpJson, bn)),
+                    "★元断言：一个词条都没有 ⇒ 整段为空（不是把键名原样印出来）");
+
+            // ★★ 包之间的顺序由**依赖**决定（游戏 orderedMods ⇒ 后加载的覆盖先加载的）
+            MapStats.Pack pBase = new MapStats.Pack();
+            pBase.internal = "exoprosopa";
+            pBase.prefix = "exoprosopa";
+            MapStats.Pack pZh = new MapStats.Pack();
+            pZh.internal = "exoprosopa-zhcn";
+            pZh.prefix = "exoprosopa-zhcn";
+            pZh.deps.add("Exoprosopa");
+            java.util.List<MapStats.Pack> ord = MapStats.orderPacks(
+                    java.util.Arrays.asList(pZh, pBase));
+            ok(stat, L, ord.size() == 2 && ord.get(0) == pBase && ord.get(1) == pZh,
+                    "★依赖顺序：汉化包声明依赖本体 ⇒ 本体先读、汉化包后读（否则译名被本体盖掉）");
+            MapStats.Pack pkA = new MapStats.Pack();
+            pkA.internal = "a";
+            MapStats.Pack pkB = new MapStats.Pack();
+            pkB.internal = "b";
+            pkA.deps.add("b");
+            pkB.deps.add("a");
+            ok(stat, L, MapStats.orderPacks(java.util.Arrays.asList(pkA, pkB)).size() == 2,
+                    "★依赖成环：不丢包也不死循环");
+            ok(stat, L, "Miasma".equals(MapStats.jsonDisplayName(MapStats.jsonOf("{\"name\":\"Miasma\"}")))
+                            && "".equals(MapStats.jsonDisplayName(MapStats.jsonOf("{}"))),
+                    "★jsonDisplayName：有 name 取 name，没有返回空串（覆盖形态别拿它清掉旧值）");
         } catch (Throwable ex) {
             ok(stat, L, false, "译名链用例自身异常：" + ex);
         } finally {

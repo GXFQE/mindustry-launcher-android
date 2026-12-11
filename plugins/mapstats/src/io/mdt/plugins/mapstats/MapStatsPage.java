@@ -518,6 +518,14 @@ public final class MapStatsPage {
                         || "true".equals(m.extra.get("hasClassesDex"))
                         || "true".equals(m.extra.get("hasScripts"));
                 p.hidden = "true".equals(m.extra.get("hidden"));
+                // ★ 依赖名（宿主 `Mods.Info.dependencies` 原样逗号拼的）—— 只用来定读的顺序
+                String deps = m.extra.get("dependencies");
+                if (deps != null) {
+                    for (String d : deps.split(",")) {
+                        String one = d.trim();
+                        if (!one.isEmpty()) p.deps.add(one);
+                    }
+                }
                 if (f.isDirectory()) {
                     p.dir = f;
                 } else {

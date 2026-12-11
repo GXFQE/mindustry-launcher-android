@@ -337,7 +337,7 @@ final class SlotIo {
                     });
                     // ★ 预览图（上面是文字、下面是图，**同一趟后台**里顺序做完）
                     final android.graphics.Bitmap bm =
-                            MapLoad.image(a, files[idx], apkPath, MapLoad.THUMB);
+                            MapLoad.image(a, files[idx], apkPath, MapLoad.THUMB, slotName);
                     if (bm == null) continue;
                     a.runOnUiThread(new Runnable() {
                         @Override public void run() {
@@ -503,7 +503,7 @@ final class SlotIo {
                     apk = Mods.targetsFor(a, slotName).apkPath;
                 } catch (Throwable ignored) {
                 }
-                final android.graphics.Bitmap bm = MapLoad.image(a, f, apk, MapLoad.BIG);
+                final android.graphics.Bitmap bm = MapLoad.image(a, f, apk, MapLoad.BIG, slotName);
                 a.runOnUiThread(new Runnable() {
                     @Override public void run() {
                         if (Util.dead(a)) return;

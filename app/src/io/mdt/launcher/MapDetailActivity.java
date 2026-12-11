@@ -91,7 +91,7 @@ public class MapDetailActivity extends BaseActivity {
                 }
                 final String apkPath = apk;
                 final android.graphics.Bitmap bm =
-                        MapLoad.image(MapDetailActivity.this, mItem, apkPath, MapLoad.BIG);
+                        MapLoad.image(MapDetailActivity.this, mItem, apkPath, MapLoad.BIG, mSlot);
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
                         if (isFinishing()) return;

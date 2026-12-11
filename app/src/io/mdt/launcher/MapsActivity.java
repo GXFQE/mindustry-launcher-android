@@ -395,7 +395,7 @@ public class MapsActivity extends BaseActivity {
                 for (int i = 0; i < items.size(); i++) {
                     final int idx = i;
                     final android.graphics.Bitmap bm =
-                            MapLoad.image(MapsActivity.this, items.get(idx), apk, MapLoad.THUMB);
+                            MapLoad.image(MapsActivity.this, items.get(idx), apk, MapLoad.THUMB, mSlot);
                     if (bm == null) continue;
                     runOnUiThread(new Runnable() {
                         @Override public void run() {

@@ -186,6 +186,13 @@ public final class MapStatsMods {
                     // ★ "这个包的方块我们看不看得见"（蓝图那侧要拿它声明不确定性，见 MapStats.Pack#hasCode）
                     p.hasCode = m.hasScripts || m.hasClassesDex || m.java;
                     p.hidden = m.hidden;
+                    // ★ 依赖（`MapStats.orderPacks` 用它们定"谁先读"——游戏按依赖顺序加载，
+                    //   后加载的覆盖先加载的；照文件名排序会把汉化包与本体同名键的胜负弄反）
+                    if (m.dependencies != null) {
+                        for (String d : m.dependencies) {
+                            if (d != null && !d.trim().isEmpty()) p.deps.add(d.trim());
+                        }
+                    }
                     packs.add(p);
                 }
                 MapStats.ModResult mr = MapStats.overlayMods(t, packs);

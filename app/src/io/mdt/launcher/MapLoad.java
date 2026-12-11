@@ -8,6 +8,7 @@ import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.InputStream;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -171,8 +172,17 @@ public final class MapLoad {
      * @return 失败返回 null（界面显示占位，不报错）
      */
     public static Bitmap image(Context ctx, Maps.Item it, String apkPath, int maxSide) {
+        return image(ctx, it, apkPath, maxSide, null);
+    }
+
+    /**
+     * 带上槽名的那一份：模组方块的颜色要按**这个槽的模组**取（见 {@link MapColors}）。
+     *
+     * @param slot 槽名；null = 只要原版配色（老调用点 / 自检）
+     */
+    public static Bitmap image(Context ctx, Maps.Item it, String apkPath, int maxSide, String slot) {
         if (it == null) return null;
-        return image(ctx, it, it.file, apkPath, maxSide);
+        return image(ctx, it, it.file, apkPath, maxSide, slot);
     }
 
     /**
@@ -184,8 +194,13 @@ public final class MapLoad {
      *   ⇒ 同一份文件不会出现两张不同的图；游戏里覆盖保存过之后 key 会变，也不会显示旧预览。
      */
     public static Bitmap image(Context ctx, File f, String apkPath, int maxSide) {
+        return image(ctx, f, apkPath, maxSide, null);
+    }
+
+    /** 存档那份的带槽版本（同 {@link #image(Context, Maps.Item, String, int, String)}） */
+    public static Bitmap image(Context ctx, File f, String apkPath, int maxSide, String slot) {
         if (f == null) return null;
-        return image(ctx, null, f, apkPath, maxSide);
+        return image(ctx, null, f, apkPath, maxSide, slot);
     }
 
     /**
@@ -195,17 +210,51 @@ public final class MapLoad {
      * @param file  磁盘上的那份（zip/APK 条目来源时为 null）
      */
     private static Bitmap image(final Context ctx, final Maps.Item it, final File file,
-                                final String apkPath, final int maxSide) {
+                                final String apkPath, final int maxSide, final String slot) {
         final String keyBase = file != null ? fileKey(file) : cacheKey(it);
         return cached(ctx, keyBase, maxSide, new Renderer() {
             @Override public MapPreview.Img render() {
-                int[] palette = palette(ctx, apkPath);
-                if (palette == null) return null;
                 MsavTiles.Tiles tiles = file != null ? MsavTiles.read(file, true) : decode(it);
                 if (tiles == null) return null;
+                int[] palette = paletteFor(ctx, slot, apkPath, tiles);
+                if (palette == null) return null;
                 return MapPreview.render(tiles, palette, maxSide);
             }
         });
+    }
+
+    /**
+     * 配色表 + **这张图真正用到的模组方块**（超出原版表那一段按贴图中心像素补上）。
+     *
+     * <p>为什么要按图算：原版 `block_colors.png` 只有 447 列，模组内容一律在它之外
+     * （`ContentLoader.loadColors()` 只按表宽上色）⇒ 不补的话模组地图整张糊成兜底色。
+     * 补色**只解这张图引用到的方块**的贴图，不同地图的补色互不干扰。</p>
+     */
+    static int[] paletteFor(Context ctx, String slot, String apkPath, MsavTiles.Tiles tiles) {
+        int[] pal = palette(ctx, apkPath);
+        if (pal == null || tiles == null || tiles.blockNames.isEmpty()) return pal;
+        return withModColors(ctx, slot, pal, tiles);
+    }
+
+    /** {@link #paletteFor} 的纯补色那一半（配色表在前，模组表在后；不动原版那一段） */
+    static int[] withModColors(Context ctx, String slot, int[] pal, MsavTiles.Tiles tiles) {
+        if (pal == null || tiles == null) return pal;
+        List<String> names = tiles.blockNames;
+        int need = pal.length;
+        for (int i = pal.length; i < names.size(); i++) {
+            if (!names.get(i).isEmpty()) need = i + 1;
+        }
+        if (need <= pal.length) return pal;              // 这张图没有超出原版的方块
+        MapColors sp = MapColors.forSlot(ctx, slot);
+        if (sp == null) return pal;
+        int[] out = java.util.Arrays.copyOf(pal, need);
+        for (int i = pal.length; i < need; i++) {
+            String n = i < names.size() ? names.get(i) : "";
+            if (n.isEmpty()) continue;
+            int c = sp.color(n);
+            if (c != 0) out[i] = c;
+        }
+        return out;
     }
 
     /**
@@ -215,8 +264,9 @@ public final class MapLoad {
      * 直接供出去，用户重启十次都还是旧图（2026-10-17 修「所有地图预览上下颠倒」时就靠它失效）。</p>
      *
      * <p>v2：`.msav` 第 0 行是**最下面**那一行，绘制时要上下翻转。</p>
+     * <p>v3：模组方块按贴图中心像素补色（{@link MapColors}）—— 旧图是一整片兜底灰，必须重画。</p>
      */
-    static final int PREVIEW_VERSION = 2;
+    static final int PREVIEW_VERSION = 3;
 
     /**
      * 「内存 → 磁盘 → 现渲染」的**唯一实现**（地图 / 存档 / 蓝图三条预览线共用）。
