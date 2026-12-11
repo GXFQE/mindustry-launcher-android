@@ -284,6 +284,62 @@ final class PluginPicks {
 
     /** 上次在第二级卡里选的名字（按"页 + 插件条目"记；进程内有效，选一次更新一次）。 */
     private static final Map<String, String> CHOSEN = new HashMap<String, String>();
+    /** 多选第二级上次勾了哪些（按标签）；没有记录 = 全勾。空集 = 一项都没勾（= 一条都不留）。 */
+    private static final Map<String, java.util.Set<String>> CHOSEN_MULTI = new HashMap<String, java.util.Set<String>>();
+
+    /** 选过的名字要跨进程活下来（「确定后再打开」不能又变回全勾）。 */
+    private static android.content.SharedPreferences prefs(Activity a) {
+        return a.getSharedPreferences("mdt-plugin-picks", android.content.Context.MODE_PRIVATE);
+    }
+
+    private static void saveChosen(Activity a, String page, String key, String label) {
+        CHOSEN.put(page + "/" + key, label == null ? "" : label);
+        try { prefs(a).edit().putString("s/" + page + "/" + key, label == null ? "" : label).apply(); }
+        catch (Throwable ignored) { }
+    }
+
+    private static String loadChosen(Activity a, String page, String key) {
+        String k = page + "/" + key;
+        if (CHOSEN.containsKey(k)) return CHOSEN.get(k);
+        try {
+            String v = prefs(a).getString("s/" + k, null);
+            if (v != null) { CHOSEN.put(k, v); return v; }
+        } catch (Throwable ignored) { }
+        return null;
+    }
+
+    private static void saveMulti(Activity a, String page, String key, java.util.Set<String> names) {
+        CHOSEN_MULTI.put(page + "/" + key, new java.util.LinkedHashSet<String>(names));
+        try {
+            prefs(a).edit().putString("m/" + page + "/" + key,
+                    joined(names)).apply();
+        } catch (Throwable ignored) { }
+    }
+
+    private static String joined(java.util.Collection<String> names) {
+        StringBuilder sb = new StringBuilder();
+        for (String one : names) {
+            if (one == null || one.isEmpty()) continue;
+            if (sb.length() > 0) sb.append('\u0001');
+            sb.append(one);
+        }
+        return sb.toString();
+    }
+
+    private static java.util.Set<String> loadMulti(Activity a, String page, String key) {
+        String k = page + "/" + key;
+        if (CHOSEN_MULTI.containsKey(k)) return CHOSEN_MULTI.get(k);
+        try {
+            String v = prefs(a).getString("m/" + k, null);
+            if (v != null) {
+                java.util.Set<String> out = new java.util.LinkedHashSet<String>();
+                if (!v.isEmpty()) for (String one : v.split("\u0001")) if (!one.isEmpty()) out.add(one);
+                CHOSEN_MULTI.put(k, out);
+                return out;
+            }
+        } catch (Throwable ignored) { }
+        return null;
+    }
 
     private static String chosenLabel(String page, String key) {
         return CHOSEN.get(page + "/" + key);
@@ -345,7 +401,7 @@ final class PluginPicks {
             return;
         }
         int preset = -1;
-        String last = CHOSEN.get(page + "/" + key);
+        String last = loadChosen(a, page, key);
         if (last != null) {
             for (int i = 0; i < opts.length; i++) if (last.equals(opts[i])) preset = i;
         }
@@ -353,7 +409,7 @@ final class PluginPicks {
             @Override public void onPick(java.util.List<Integer> indexes) {
                 int which = indexes == null || indexes.isEmpty() ? -1 : indexes.get(0).intValue();
                 if (which >= 0 && which < opts.length) {
-                    CHOSEN.put(page + "/" + key, opts[which]);
+                    saveChosen(a, page, key, opts[which]);
                 }
                 compute(a, s, items, new int[]{ which }, sort, key, sink);
             }
@@ -367,7 +423,18 @@ final class PluginPicks {
                                  final String[] opts, final PluginViews.Session s,
                                  final List<ItemInfo> items, final boolean sort,
                                  final String key, final Sink sink) {
-        FilterPick.multi(a, title, opts, new boolean[opts.length],
+        java.util.Set<String> remembered = loadMulti(a, page, key);
+        final boolean[] preset = new boolean[opts.length];
+        java.util.Arrays.fill(preset, true);       // 没选过 / 记的名字一个都对不上 = 全勾
+        if (remembered != null && !remembered.isEmpty()) {
+            boolean any = false;
+            for (int i = 0; i < opts.length; i++) preset[i] = remembered.contains(opts[i]);
+            for (boolean b : preset) if (b) { any = true; break; }
+            if (!any) java.util.Arrays.fill(preset, true);
+        } else if (remembered != null) {
+            java.util.Arrays.fill(preset, false);  // 上次一个都没勾 ⇒ 这次也全不勾
+        }
+        FilterPick.multi(a, title, opts, preset,
                 R.string.list_filter_ok_fmt, new FilterPick.OnPick() {
                     @Override public void onPick(java.util.List<Integer> idx) {
                         int[] which = new int[idx == null ? 0 : idx.size()];
@@ -378,9 +445,10 @@ final class PluginPicks {
                         for (int i : which) {
                             if (i >= 0 && i < opts.length) names.add(opts[i]);
                         }
-                        if (names.isEmpty()) CHOSEN.remove(page + "/" + key);
-                        else CHOSEN.put(page + "/" + key, ListQuery.joinFmt(names,
-                                Trans.get(a, R.string.list_filter_pair_fmt)));
+                        saveMulti(a, page, key, new java.util.LinkedHashSet<String>(names));
+                        saveChosen(a, page, key, names.isEmpty()
+                                ? Trans.get(a, R.string.list_filter_none)
+                                : ListQuery.joinFmt(names, Trans.get(a, R.string.list_filter_pair_fmt)));
                         compute(a, s, items, which, sort, key, sink);
                     }
                 }, new Runnable() {
@@ -398,15 +466,12 @@ final class PluginPicks {
             @Override public void run() {
                 final Set<String> keep = new LinkedHashSet<String>();
                 final List<String> order = new ArrayList<String>();
-                // ★ 第 418 轮：多选卡里一个都没勾 = "这一维不筛"，不是"插件把全部筛掉"。
-                //   这种情况下别去问插件（`choose(空)` 的契约是"一条都不通过"）。
-                final boolean noFilter = !sort && which != null && which.length == 0;
+                // 多选卡里一个都没勾 = 要求"一条都不通过"（`choose(空)` 的契约），
+                //   不是"这一维不筛"——不选 ≠ 全选。
                 try {
-                    if (!noFilter) {
-                        if (which != null) s.choose(which);
-                        if (sort) order.addAll(s.sorted());
-                        else keep.addAll(s.accepted());
-                    }
+                    if (which != null) s.choose(which);
+                    if (sort) order.addAll(s.sorted());
+                    else keep.addAll(s.accepted());
                 } catch (Throwable ignored) {
                     // 插件坏了 ⇒ 当没选（排序 = 原顺序；筛选 = 空集，页面会显示"筛完一条不剩"）
                 } finally {
@@ -419,7 +484,6 @@ final class PluginPicks {
                         } catch (Throwable ignored) { }
                         if (Util.dead(a)) return;
                         if (sort) sink.onPluginSort(key, order);
-                        else if (noFilter) sink.onPluginFilter(key, null);
                         else sink.onPluginFilter(key, keep);
                     }
                 });
